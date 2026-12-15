@@ -4,7 +4,7 @@
 
 Reads demo.mp4.json (written by sim.run): when each line was said, what the
 brain heard, its status labels (Listening / Thinking / Working), confirms and
-actions. The top pill stands in for Freefall's bar; the Mac app draws its own.
+actions. The top pill stands in for Deep Dive's bar; the Mac app draws its own.
 """
 import json
 import subprocess

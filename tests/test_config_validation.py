@@ -7,11 +7,11 @@ the config file that caused it.
 
 import pytest
 
-from freefall.config import load_config
+from deepdive.config import load_config
 
 
 def write(tmp_path, text: str):
-    path = tmp_path / "freefall.toml"
+    path = tmp_path / "deepdive.toml"
     path.write_text(text, encoding="utf-8")
     return path
 

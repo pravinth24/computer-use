@@ -11,15 +11,15 @@ import pytest
 
 from ws_test_server import socket_dir, ws_connection
 
-from freefall.cli import (app_selection, build_parser, doctor_fixes, doctor_notes, exit_with_app, main,
+from deepdive.cli import (app_selection, build_parser, doctor_fixes, doctor_notes, exit_with_app, main,
                               selected_key_report, serve_notes)
-from freefall.commands import Command, parse_all, parse_line
-from freefall.config import Config
-from freefall.providers import get_provider
-from freefall.providers.fake import DEMO_SCRIPT
-from freefall.server import Hub
-from freefall.server.dispatch import DryRunOnly, WireSink
-from freefall.server.session import HEADER, Session
+from deepdive.commands import Command, parse_all, parse_line
+from deepdive.config import Config
+from deepdive.providers import get_provider
+from deepdive.providers.fake import DEMO_SCRIPT
+from deepdive.server import Hub
+from deepdive.server.dispatch import DryRunOnly, WireSink
+from deepdive.server.session import HEADER, Session
 
 FAKE_OR_KEY = "sk-or-v1-" + "x" * 24  # synthetic, built at runtime
 ALL_OK = [("Screen Recording", "ok", ""), ("Input Monitoring", "ok", ""), ("Post events", "ok", ""),
@@ -79,19 +79,19 @@ def test_serve_falls_back_to_local_decider(monkeypatch):
 def test_serve_says_where_the_key_came_from(monkeypatch):
     _clear_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_OR_KEY)
-    monkeypatch.setenv("FREEFALL_APP_KEYS", "OPENROUTER_API_KEY")
+    monkeypatch.setenv("DEEPDIVE_APP_KEYS", "OPENROUTER_API_KEY")
     notes = serve_notes(Config(provider="openrouter:x/y", decider="local"))
-    assert notes == ["model openrouter:x/y uses OPENROUTER_API_KEY, from Freefall.app (Keychain)"]
+    assert notes == ["model openrouter:x/y uses OPENROUTER_API_KEY, from DeepDive.app (Keychain)"]
     assert not any("sk-or" in n for n in notes)
-    monkeypatch.delenv("FREEFALL_APP_KEYS")
+    monkeypatch.delenv("DEEPDIVE_APP_KEYS")
     assert serve_notes(Config(provider="openrouter:x/y", decider="local"))[0].endswith("from this environment")
 
 
 def test_serve_without_key_says_who_should_supply_it(monkeypatch):
     _clear_keys(monkeypatch)
-    monkeypatch.setenv("FREEFALL_APP_KEYS", "")  # started by the app, nothing saved
-    assert "not saved in Freefall.app" in serve_notes(Config(provider="openrouter:x/y", decider="local"))[0]
-    monkeypatch.delenv("FREEFALL_APP_KEYS")  # started by hand
+    monkeypatch.setenv("DEEPDIVE_APP_KEYS", "")  # started by the app, nothing saved
+    assert "not saved in DeepDive.app" in serve_notes(Config(provider="openrouter:x/y", decider="local"))[0]
+    monkeypatch.delenv("DEEPDIVE_APP_KEYS")  # started by hand
     note = serve_notes(Config(provider="openrouter:x/y", decider="local"))[0]
     assert "export OPENROUTER_API_KEY=" in note and "reach only the brain the app starts" in note
 
@@ -111,14 +111,14 @@ class _Run:
 
 def test_doctor_names_the_selected_model_and_its_key(monkeypatch):
     _clear_keys(monkeypatch)
-    monkeypatch.setenv("FREEFALL_KEYCHAIN_SERVICE", "ai.freefall.test")
+    monkeypatch.setenv("DEEPDIVE_KEYCHAIN_SERVICE", "io.github.pravinth24.deepdive.test")
     run = _Run("OpenRouter", True)
     app = app_selection(run)
     assert app == ("OpenRouter", True)
     keychain_call = run.calls[1]
     assert keychain_call[:2] == ["/usr/bin/security", "find-generic-password"]
     assert "-w" not in keychain_call and "-g" not in keychain_call  # never reads the secret
-    assert keychain_call[keychain_call.index("-s") + 1] == "ai.freefall.test"
+    assert keychain_call[keychain_call.index("-s") + 1] == "io.github.pravinth24.deepdive.test"
     lines = selected_key_report(Config(provider="openrouter:x/y"), *app)
     assert lines[0] == "Selected model: openrouter:x/y. Its key OPENROUTER_API_KEY is NOT set in this terminal."
     assert "saved in the Keychain" in lines[1] and "only to the brain the app starts" in lines[1]
@@ -130,7 +130,7 @@ def test_doctor_names_the_selected_model_and_its_key(monkeypatch):
     assert not any("sk-or" in line for line in lines)
 
     assert selected_key_report(Config(provider="fake:demo"), *app_selection(_Run("Demo", True))) == [
-        "Selected model: fake:demo (needs no key)", "Freefall.app uses Demo, which needs no key."]
+        "Selected model: fake:demo (needs no key)", "DeepDive.app uses Demo, which needs no key."]
     assert app_selection(_Run(None, True)) == (None, None)  # app never opened
 
 
@@ -157,7 +157,7 @@ def test_serve_treats_off_and_none_pointer_as_disabled(monkeypatch, capsys):
     async def fake_serve(*args, **kwargs):
         return None
 
-    monkeypatch.setattr("freefall.server.serve", fake_serve)
+    monkeypatch.setattr("deepdive.server.serve", fake_serve)
     for value in ("off", "none"):
         args = build_parser().parse_args(
             ["serve", "--provider", "fake:demo", "--decider", "local", "--pointer", value]
@@ -277,7 +277,7 @@ def test_scripted_sink_refuses_each_line_outside_dry_run():
 def test_serve_explains_a_busy_port_on_any_platform(monkeypatch, capsys):
     import errno
 
-    import freefall.server as server
+    import deepdive.server as server
 
     async def busy(*args, **kwargs):
         raise OSError(errno.EADDRINUSE, "address already in use")

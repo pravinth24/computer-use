@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from freefall import bench_live
-from freefall.commands import Command, parse_all
-from freefall.config import Config
+from deepdive import bench_live
+from deepdive.commands import Command, parse_all
+from deepdive.config import Config
 
 
 class StubProcess:
@@ -24,7 +24,7 @@ class StubProcess:
 
 
 def make_bench(tmp_path):
-    return bench_live.Bench(Config(), freefall=tmp_path / "freefall", fixture=tmp_path / "fixture", out_dir=tmp_path)
+    return bench_live.Bench(Config(), deepdive=tmp_path / "deepdive", fixture=tmp_path / "fixture", out_dir=tmp_path)
 
 
 def test_calibration_uses_target_crop_only_for_scripts(monkeypatch, tmp_path):
@@ -116,27 +116,27 @@ def test_calibration_requires_fixture_readback_even_after_zero_exit(monkeypatch,
 
 @pytest.mark.parametrize("override", [False, True])
 def test_bench_picks_bundled_native_client_or_override(monkeypatch, tmp_path, override):
-    from freefall.cli import build_parser
+    from deepdive.cli import build_parser
 
     root = tmp_path / "repo"
-    monkeypatch.setattr(bench_live, "__file__", str(root / "src/freefall/bench_live.py"))
+    monkeypatch.setattr(bench_live, "__file__", str(root / "src/deepdive/bench_live.py"))
     build = root / "app/build"
     build.mkdir(parents=True)
     (build / "FixtureApp.app").mkdir()
     # Spelled as one path so the public export renames it with the default.
-    expected = tmp_path / "chosen-client" if override else root / "app/build/freefall-client"
+    expected = tmp_path / "chosen-client" if override else root / "app/build/deepdive-client"
     expected.touch()
     argv = ["bench", "live", "--wav", "synthetic.wav", "--out-dir", str(tmp_path)]
     if override:
-        argv.extend(["--freefall", str(expected)])
+        argv.extend(["--deepdive", str(expected)])
     args = build_parser().parse_args(argv)
     monkeypatch.setattr(bench_live, "read_wav", lambda _path: (b"\x00\x00" * 480, 24000))
 
     class NativeClientSelected(Exception):
         pass
 
-    def bench(_cfg, *, freefall: Path, fixture, out_dir):
-        assert freefall == expected
+    def bench(_cfg, *, deepdive: Path, fixture, out_dir):
+        assert deepdive == expected
         assert fixture == build / "FixtureApp.app"
         raise NativeClientSelected
 

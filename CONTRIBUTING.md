@@ -33,7 +33,7 @@ Keep Win32 calls behind platform checks. Test event encoding with a fake dispatc
 
 ## Adding a provider
 
-1. Add `src/freefall/providers/<vendor>.py` with `create(model, config) -> Provider`.
+1. Add `src/deepdive/providers/<vendor>.py` with `create(model, config) -> Provider`.
 2. Register the vendor alias in `providers/__init__.py` (`VENDORS`).
 3. Add a key env var default in `config.py` (`DEFAULT_KEY_ENVS`) and a base URL if needed.
 4. Add a mocked streaming test in `tests/test_providers.py`.
@@ -42,13 +42,9 @@ Keep Win32 calls behind platform checks. Test event encoding with a fake dispatc
 
 Implement `decide/base.py`'s `Decider` protocol in `decide/<name>.py` with `create(spec_rest, config)`, register it in `decide/__init__.py`, and test it with a mocked transport.
 
-## Windows and Linux clients
+## Protocol
 
-The Windows and Linux clients are Rust, in `clients/` (shared core plus one
-crate per OS); every test runs on any OS with fake backends:
-`make test-clients`. The wire protocol is `protocol/freefall-protocol.v1.json`;
-change it first, then the brain and the clients (`make test-protocol`). Layout,
-technology choice and the first tasks per OS: `clients/MONOREPO.md`.
+The app and the brain talk over `protocol/deepdive-protocol.v1.json`. Change it first, then the brain and the app (`make test-protocol`).
 
 ## Style
 

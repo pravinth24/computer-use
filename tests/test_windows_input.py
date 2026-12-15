@@ -19,9 +19,9 @@ def signed32(value: int) -> int:
 
 @pytest.fixture
 def backend(monkeypatch):
-    from freefall.act.windows import WindowsBackend
+    from deepdive.act.windows import WindowsBackend
 
-    monkeypatch.setattr("freefall.act.windows.time", SimpleNamespace(sleep=lambda _s: None))
+    monkeypatch.setattr("deepdive.act.windows.time", SimpleNamespace(sleep=lambda _s: None))
     instance = WindowsBackend.__new__(WindowsBackend)
     instance._user32 = SimpleNamespace(MapVirtualKeyW=lambda vk, mode: 30)
     instance._virtual_screen = lambda: (0, 0, 1920, 1080)
@@ -32,15 +32,15 @@ def backend(monkeypatch):
 
 @windows_only
 def test_input_struct_layout_matches_win32():
-    from freefall.act import windows as W
+    from deepdive.act import windows as W
 
     expected = 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28
     assert ctypes.sizeof(W.INPUT) == expected
 
 
 def test_key_map_covers_shared_key_names():
-    from freefall.act import windows as W
-    from freefall.act.keys import KEY_CODES
+    from deepdive.act import windows as W
+    from deepdive.act.keys import KEY_CODES
 
     assert set(KEY_CODES) - set(W.VK_NAMES) == {"fn"}
     assert W.VK_NAMES["a"] == 0x41 and W.VK_NAMES["7"] == 0x37
@@ -50,7 +50,7 @@ def test_key_map_covers_shared_key_names():
 
 
 def test_normalize_absolute_handles_multi_monitor_and_clamps():
-    from freefall.act.windows import normalize_absolute
+    from deepdive.act.windows import normalize_absolute
 
     assert normalize_absolute(0, 0, 0, 0, 1920, 1080) == (0, 0)
     assert normalize_absolute(1919, 1079, 0, 0, 1920, 1080) == (65535, 65535)
@@ -62,9 +62,9 @@ def test_normalize_absolute_handles_multi_monitor_and_clamps():
 
 
 def test_mouse_move_is_absolute_virtual_desk_and_tagged(backend):
-    from freefall.act import windows as W
-    from freefall._win32 import OUR_TAG
-    from freefall.act.events import OSEvent
+    from deepdive.act import windows as W
+    from deepdive._win32 import OUR_TAG
+    from deepdive.act.events import OSEvent
 
     b, sent = backend
     b.post(OSEvent("mouse_move", 959.5, 539.5))
@@ -78,8 +78,8 @@ def test_mouse_move_is_absolute_virtual_desk_and_tagged(backend):
 
 
 def test_mouse_buttons_and_double_click(backend):
-    from freefall.act import windows as W
-    from freefall.act.events import OSEvent
+    from deepdive.act import windows as W
+    from deepdive.act.events import OSEvent
 
     b, sent = backend
     b.post(OSEvent("mouse_down", 10, 20, button="right"))
@@ -93,8 +93,8 @@ def test_mouse_buttons_and_double_click(backend):
 
 
 def test_scroll_directions_and_wheel_units(backend):
-    from freefall.act import windows as W
-    from freefall.act.events import OSEvent
+    from deepdive.act import windows as W
+    from deepdive.act.events import OSEvent
 
     b, sent = backend
     b.post(OSEvent("scroll", 10, 20, dx=-2, dy=-3))  # CG: dy -3 = down, dx -2 = right
@@ -107,9 +107,9 @@ def test_scroll_directions_and_wheel_units(backend):
 
 
 def test_key_events_use_virtual_keys_scan_codes_and_tags(backend):
-    from freefall.act import windows as W
-    from freefall._win32 import OUR_TAG
-    from freefall.act.events import OSEvent
+    from deepdive.act import windows as W
+    from deepdive._win32 import OUR_TAG
+    from deepdive.act.events import OSEvent
 
     b, sent = backend
     b.post(OSEvent("key_down", keycode=55, key="cmd"))
@@ -127,9 +127,9 @@ def test_key_events_use_virtual_keys_scan_codes_and_tags(backend):
 
 
 def test_unicode_types_utf16_code_units_without_layout(backend):
-    from freefall.act import windows as W
-    from freefall._win32 import OUR_TAG
-    from freefall.act.events import OSEvent
+    from deepdive.act import windows as W
+    from deepdive._win32 import OUR_TAG
+    from deepdive.act.events import OSEvent
 
     b, sent = backend
     b.post(OSEvent("unicode", text="a\U0001F600"))
@@ -144,8 +144,8 @@ def test_unicode_types_utf16_code_units_without_layout(backend):
 
 
 def test_send_input_failure_surfaces_uipi(monkeypatch):
-    from freefall.act.windows import WindowsBackend
-    from freefall.act.events import OSEvent
+    from deepdive.act.windows import WindowsBackend
+    from deepdive.act.events import OSEvent
 
     monkeypatch.setattr(ctypes, "get_last_error", lambda: 0, raising=False)
     b = WindowsBackend.__new__(WindowsBackend)
@@ -160,9 +160,9 @@ def test_send_input_failure_surfaces_uipi(monkeypatch):
 
 @windows_only
 def test_backend_factory_selects_by_platform():
-    from freefall.act.backend import make_input_backend
-    from freefall.act.quartz import DryRunBackend
-    from freefall.act.windows import WindowsBackend
+    from deepdive.act.backend import make_input_backend
+    from deepdive.act.quartz import DryRunBackend
+    from deepdive.act.windows import WindowsBackend
 
     assert isinstance(make_input_backend(False), DryRunBackend)
     assert isinstance(make_input_backend(True), WindowsBackend)

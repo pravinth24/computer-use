@@ -9,12 +9,12 @@ from contextlib import asynccontextmanager
 
 from ws_test_server import socket_dir, ws_connection
 
-from freefall import instant
-from freefall.config import Config
-from freefall.providers.fake import FakeProvider
-from freefall.server import Hub
-from freefall.server.hearing import INCOMPLETE_TAIL, norm, trails_off
-from freefall.server.session import HEADER, STOP_WORDS
+from deepdive import instant
+from deepdive.config import Config
+from deepdive.providers.fake import FakeProvider
+from deepdive.server import Hub
+from deepdive.server.hearing import INCOMPLETE_TAIL, norm, trails_off
+from deepdive.server.session import HEADER, STOP_WORDS
 
 from test_server import ack, frame, send, until
 
@@ -75,7 +75,7 @@ def test_push_to_talk_still_works_for_a_quiet_voice():
 
 
 def test_side_talk_is_ignored(monkeypatch):
-    monkeypatch.setenv("FREEFALL_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.1, "intent_complete": 0.9}))
+    monkeypatch.setenv("DEEPDIVE_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.1, "intent_complete": 0.9}))
 
     async def run():
         # Not command-shaped, so the judge decides (an instant command skips it).
@@ -96,7 +96,7 @@ def test_side_talk_is_ignored(monkeypatch):
 
 def test_instant_command_skips_the_judge(monkeypatch):
     # A judge that would say "not for you" is never asked about "open Notes".
-    monkeypatch.setenv("FREEFALL_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.1, "intent_complete": 0.9}))
+    monkeypatch.setenv("DEEPDIVE_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.1, "intent_complete": 0.9}))
 
     async def run():
         async with app() as (ws, s):
@@ -109,7 +109,7 @@ def test_instant_command_skips_the_judge(monkeypatch):
 
 
 def test_trailing_off_waits_for_the_rest(monkeypatch):
-    monkeypatch.setenv("FREEFALL_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.9, "intent_complete": 0.2}))
+    monkeypatch.setenv("DEEPDIVE_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.9, "intent_complete": 0.2}))
 
     async def run():
         async with app(stt="fake:okay can you") as (ws, s):
@@ -127,7 +127,7 @@ def test_stop_words_and_redirect():
     async def run():
         planner = FakeProvider(script=["wait 3000\n", 'done "ok"\n'])
         async with app(mode="dry-run") as (ws, s):
-            import freefall.server.session as session_mod
+            import deepdive.server.session as session_mod
 
             orig = session_mod.get_provider
             session_mod.get_provider = lambda *_: planner
@@ -149,7 +149,7 @@ def test_speculative_start_runs_nothing_until_the_final_transcript():
     async def run():
         planner = FakeProvider(script=['click 4 6\ndone "ok"\n'])
         async with app(mode="dry-run") as (ws, s):
-            import freefall.server.session as session_mod
+            import deepdive.server.session as session_mod
 
             orig = session_mod.get_provider
             session_mod.get_provider = lambda *_: planner
@@ -171,7 +171,7 @@ def test_speculation_that_was_not_the_whole_request_is_replanned():
     async def run():
         planner = FakeProvider(script=['click 4 6\ndone "ok"\n'])
         async with app(mode="dry-run") as (ws, s):
-            import freefall.server.session as session_mod
+            import deepdive.server.session as session_mod
 
             orig = session_mod.get_provider
             session_mod.get_provider = lambda *_: planner

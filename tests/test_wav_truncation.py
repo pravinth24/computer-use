@@ -3,7 +3,7 @@ import wave
 
 import pytest
 
-from freefall.audio.sources import read_wav
+from deepdive.audio.sources import read_wav
 
 
 @pytest.mark.parametrize("channels", [1, 2])

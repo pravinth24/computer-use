@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from brain_ctl import call  # noqa: E402
 
-from freefall.privacy import box_around, check  # noqa: E402
+from deepdive.privacy import box_around, check  # noqa: E402
 
 
 def main(argv):

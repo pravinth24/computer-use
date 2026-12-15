@@ -9,7 +9,7 @@ import asyncio
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from freefall.providers._http import _origin, aclose_all, client, post_json, sse_json
+from deepdive.providers._http import _origin, aclose_all, client, post_json, sse_json
 
 
 class _Handler(BaseHTTPRequestHandler):

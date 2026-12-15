@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// FixtureApp: a tiny, deterministic target for Freefall's input tests.
+// FixtureApp: a tiny, deterministic target for Deep Dive's input tests.
 // A search field, a Search button, a result label, and a Send button that asks
 // for confirmation. Every control has an accessibility identifier so tests can
 // read state back through AX. It never activates itself, so tests can prove

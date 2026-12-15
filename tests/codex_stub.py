@@ -1,8 +1,8 @@
 """A stand-in for the Codex CLI, for tests only. No model, no network.
 
-Speaks the parts of the CLI Freefall uses: `features list`, `login status`,
+Speaks the parts of the CLI Deep Dive uses: `features list`, `login status`,
 `mcp list --json`, and `app-server` (JSON-RPC over stdio, one JSON object per
-line). It refuses to run unless Freefall's lockdown is on the wire: shell
+line). It refuses to run unless Deep Dive's lockdown is on the wire: shell
 disabled on the command line, MCP servers disabled, and every thread
 read-only, never-approve, ephemeral, with exactly one dynamic tool.
 
@@ -108,7 +108,7 @@ def cli():
 def locked_down(p):
     tools = p.get("dynamicTools") or []
     return (p.get("sandbox") == "read-only" and p.get("approvalPolicy") == "never" and p.get("ephemeral") is True
-            and len(tools) == 1 and tools[0].get("name") == "freefall_commands"
+            and len(tools) == 1 and tools[0].get("name") == "deepdive_commands"
             and (p.get("config") or {}).get("web_search") == "disabled")
 
 
@@ -174,11 +174,11 @@ def serve():
                 lines = TURNS[min(turn_no - 1, len(TURNS) - 1)]
                 next_req += 1
                 out({"method": "item/started", "params": {**base, "startedAtMs": 0, "item": {
-                    "type": "dynamicToolCall", "id": "d1", "tool": "freefall_commands",
+                    "type": "dynamicToolCall", "id": "d1", "tool": "deepdive_commands",
                     "arguments": {"lines": lines}, "status": "inProgress"}}})
                 out({"id": next_req, "method": "item/tool/call", "params": {
-                    **base, "callId": "call_1", "tool": "freefall_commands", "arguments": {"lines": lines}}})
-                while True:  # wait for Freefall's answer to the tool call
+                    **base, "callId": "call_1", "tool": "deepdive_commands", "arguments": {"lines": lines}}})
+                while True:  # wait for Deep Dive's answer to the tool call
                     reply = read()
                     if reply.get("id") == next_req and "method" not in reply:
                         break

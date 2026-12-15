@@ -11,13 +11,13 @@
 # The identity lives in its own keychain, never in the login keychain, is
 # usable only by codesign, and never leaves this Mac. It is not a Developer ID:
 # builds signed with it run only here. Remove it with:
-#   security delete-keychain ~/Library/Keychains/freefall-signing.keychain-db
-#   rm "$HOME/Library/Application Support/Freefall/signing-keychain.pass"
+#   security delete-keychain ~/Library/Keychains/deepdive-signing.keychain-db
+#   rm "$HOME/Library/Application Support/Deep Dive/signing-keychain.pass"
 set -eu
 
-NAME="Freefall Local Signing"
-KC="$HOME/Library/Keychains/freefall-signing.keychain-db"
-SUPPORT="$HOME/Library/Application Support/Freefall"
+NAME="Deep Dive Local Signing"
+KC="$HOME/Library/Keychains/deepdive-signing.keychain-db"
+SUPPORT="$HOME/Library/Application Support/Deep Dive"
 PASSFILE="$SUPPORT/signing-keychain.pass"
 
 identity() { security find-certificate -c "$NAME" -Z "$KC" 2>/dev/null | awk '/SHA-1/{print $3; exit}'; }

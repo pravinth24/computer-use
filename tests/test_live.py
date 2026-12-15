@@ -9,16 +9,16 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from PIL import Image
 
-from freefall.config import Config
-from freefall.live import make_backend, match_ax
-from freefall.live.agent import voiced
-from freefall.live.base import LiveEvent, Usage, resample_pcm16
-from freefall.live.fake import FakeLiveBackend
-from freefall.live.gemini import GeminiLiveBackend, usage_from
-from freefall.live.openai import OpenAIRealtimeBackend
-from freefall.live.openai import usage_from as oa_usage
-from freefall.server.session import Session
-from freefall.types import Frame
+from deepdive.config import Config
+from deepdive.live import make_backend, match_ax
+from deepdive.live.agent import voiced
+from deepdive.live.base import LiveEvent, Usage, resample_pcm16
+from deepdive.live.fake import FakeLiveBackend
+from deepdive.live.gemini import GeminiLiveBackend, usage_from
+from deepdive.live.openai import OpenAIRealtimeBackend
+from deepdive.live.openai import usage_from as oa_usage
+from deepdive.server.session import Session
+from deepdive.types import Frame
 
 FIXTURE = [
     dict(role="AXStaticText", value="Fixture", x=907, y=526, w=54, h=20),
@@ -78,7 +78,7 @@ class StubGeminiSession:
 
     async def recv_message(self):
         if not self.msgs:
-            from freefall.providers.base import ProviderError
+            from deepdive.providers.base import ProviderError
 
             raise ProviderError("closed")
         return self.msgs.pop(0)
@@ -109,7 +109,7 @@ def test_gemini_events_parsing():
 
 def test_openai_session_update_has_tools_and_vad():
     b = OpenAIRealtimeBackend(api_key="k")
-    from freefall.live import TOOLS
+    from deepdive.live import TOOLS
 
     s = b.session_update("sys", TOOLS)["session"]
     assert {t["name"] for t in s["tools"]} == {"act", "find", "check", "say", "task"}
@@ -119,7 +119,7 @@ def test_openai_session_update_has_tools_and_vad():
 
 @pytest.mark.parametrize(("limit", "expected"), [(1, "FFFFF"), (2, "FCFFC"), (3, "FCCFC")])
 def test_openai_crops_keep_a_full_screen_in_context(limit, expected):
-    from freefall.live.agent import LiveAgent
+    from deepdive.live.agent import LiveAgent
 
     # F = full screen, C = crop. Two small changes, a new screen, then a small change.
     screen = Image.new("RGB", (320, 160))
@@ -169,7 +169,7 @@ def test_openai_crops_cannot_outlive_their_screen(monkeypatch):
     cm = AsyncMock()
     first, second = AsyncMock(), AsyncMock()
     cm.__aenter__.side_effect = [first, second]
-    monkeypatch.setattr("freefall.live.openai.connect", Mock(return_value=cm))
+    monkeypatch.setattr("deepdive.live.openai.connect", Mock(return_value=cm))
 
     async def run():
         backend = OpenAIRealtimeBackend(api_key="k")
@@ -372,7 +372,7 @@ def test_scripted_models_need_dry_run_or_a_declared_target_app():
 
 
 def test_grounder_follows_the_provider_coordinate_space():
-    from freefall.live.resolve import ProviderGrounder
+    from deepdive.live.resolve import ProviderGrounder
 
     class Stub:
         def __init__(self, space, reply):

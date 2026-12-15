@@ -3,14 +3,14 @@ import sys
 
 from PIL import Image
 
-from freefall.capture.gate import ChangeGate, downscale, encode_jpeg, fit_size
-from freefall.capture.ring import FrameRing
-from freefall.commands import parse_line
-from freefall.decide.fake import FakeDecider
-from freefall.safety.gate import SafetyGate
-from freefall.safety.killswitch import KillSwitch
-from freefall.tasks import TaskStore
-from freefall.types import Frame
+from deepdive.capture.gate import ChangeGate, downscale, encode_jpeg, fit_size
+from deepdive.capture.ring import FrameRing
+from deepdive.commands import parse_line
+from deepdive.decide.fake import FakeDecider
+from deepdive.safety.gate import SafetyGate
+from deepdive.safety.killswitch import KillSwitch
+from deepdive.tasks import TaskStore
+from deepdive.types import Frame
 
 
 def run(coro):
@@ -144,8 +144,8 @@ def test_task_store(tmp_path):
 
 
 def test_run_logs_are_owner_only(tmp_path):
-    from freefall.clock import SessionClock
-    from freefall.telemetry import Telemetry, read_run
+    from deepdive.clock import SessionClock
+    from deepdive.telemetry import Telemetry, read_run
 
     t = Telemetry(tmp_path / "runs", SessionClock())
     t.event("x", text="typed secret")

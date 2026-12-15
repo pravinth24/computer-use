@@ -1,15 +1,15 @@
 import asyncio
 
-from freefall.act.executor import Executor
-from freefall.act.quartz import DryRunBackend
-from freefall.brain import Brain, BrainConfig, timing_table
-from freefall.capture.ring import FrameRing
-from freefall.clock import SessionClock
-from freefall.decide.fake import FakeDecider
-from freefall.providers.fake import FakeProvider
-from freefall.safety.gate import SafetyGate
-from freefall.safety.killswitch import KillSwitch
-from freefall.types import DisplayGeometry, Frame
+from deepdive.act.executor import Executor
+from deepdive.act.quartz import DryRunBackend
+from deepdive.brain import Brain, BrainConfig, timing_table
+from deepdive.capture.ring import FrameRing
+from deepdive.clock import SessionClock
+from deepdive.decide.fake import FakeDecider
+from deepdive.providers.fake import FakeProvider
+from deepdive.safety.gate import SafetyGate
+from deepdive.safety.killswitch import KillSwitch
+from deepdive.types import DisplayGeometry, Frame
 
 DISPLAY = DisplayGeometry(1, 0, 0, 1512, 982, 2.0)
 
@@ -251,7 +251,7 @@ def test_step_done_timeout_does_not_report_success_or_repeat_an_action():
 
 
 def test_missing_step_done_probability_is_unverified():
-    from freefall.decide.base import Answer
+    from deepdive.decide.base import Answer
 
     class NoProbability(FakeDecider):
         async def decide(self, questions, **kwargs):

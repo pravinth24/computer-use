@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from freefall import audio
-from freefall.cli import _voice_start
+from deepdive import audio
+from deepdive.cli import _voice_start
 
 
 def test_voice_startup_propagates_missing_audio_file(tmp_path):

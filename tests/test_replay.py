@@ -1,7 +1,7 @@
 import json
 import os
 
-from freefall.cli import main
+from deepdive.cli import main
 
 
 def test_replay_selects_latest_app_session_by_modification_time(tmp_path, capsys):

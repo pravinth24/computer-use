@@ -38,7 +38,7 @@ def fixture_server() -> None:
 
 
 def brain(args, runs: Path) -> subprocess.Popen:
-    cmd = [PY, "-m", "freefall.cli", "serve", "--port", "8765", "--runs-dir", str(runs),
+    cmd = [PY, "-m", "deepdive.cli", "serve", "--port", "8765", "--runs-dir", str(runs),
            "--provider", args.provider, "--decider", args.decider, "--stt", args.stt]
     if args.config:
         cmd += ["--config", args.config]

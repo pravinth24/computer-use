@@ -1,5 +1,5 @@
-"""An emulated Freefall.app for Linux: speaks the brain's protocol
-(protocol/freefall-protocol.v1.json) like the macOS client does, with the
+"""An emulated DeepDive.app for Linux: speaks the brain's protocol
+(protocol/deepdive-protocol.v1.json) like the macOS client does, with the
 simulated desktop (desktop.py) as its screen, xdotool as its hands and a WAV
 file as its microphone.
 
@@ -21,7 +21,7 @@ import mss
 import websockets
 from PIL import Image, ImageChops
 
-from freefall.commands import parse_line
+from deepdive.commands import parse_line
 
 from . import desktop
 
