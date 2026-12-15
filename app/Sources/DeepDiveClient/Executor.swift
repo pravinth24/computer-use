@@ -64,6 +64,10 @@ public final class Executor {
     let ownPID = ProcessInfo.processInfo.processIdentifier
     /// Where the last pid-targeted command went (keyboard follows the last click).
     public private(set) var lastPID: pid_t?
+    /// The app a background `open` just launched: keys go there until the
+    /// next click ("open Notes", then cmd+n and typing land in Notes, not in
+    /// whatever app is under the pointer).
+    public private(set) var openedPID: pid_t?
     /// Background mode tries AX before events. Off = always CGEventPostToPid.
     public var preferAX = true
     /// OS events actually posted (not planned), for proofs and tests.
@@ -269,7 +273,14 @@ public final class Executor {
             break
         }
 
-        guard let pid = targetPID(at: cursor) else { return fail("no_target_app") }
+        let keyboard: Bool
+        switch cmd {
+        case .type, .press: keyboard = true
+        default: keyboard = false
+        }
+        if !keyboard { openedPID = nil }
+        let opened = keyboard && targetApp == nil ? openedPID : nil
+        guard let pid = opened ?? targetPID(at: cursor) else { return fail("no_target_app") }
         if !held.isEmpty && lastPID != pid {
             releaseAll()
             return fail("target_changed")
@@ -539,6 +550,11 @@ public final class Executor {
         }
         let t = clock.now()
         if let err = performOpen(target, mode == .drive) { return fail(err) }
+        if case .app(let path) = target, mode == .background {
+            let url = URL(fileURLWithPath: path).standardizedFileURL
+            openedPID = NSWorkspace.shared.runningApplications
+                .first { $0.bundleURL?.standardizedFileURL == url }?.processIdentifier
+        }
         return ExecOutcome(ok: true, via: "workspace", postedAt: t, observed: ["open": kind])
     }
 
