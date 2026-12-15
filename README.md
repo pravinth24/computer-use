@@ -163,7 +163,7 @@ To run the brain yourself (another port, a remote machine, your own keys from th
 freefall serve --provider openrouter:anthropic/claude-haiku-5.5 --decider openai:gpt-6-luna
 ```
 
-**Talk: hold ⌃Space** (Control and Space) from any app, and let go when you are done. Or type in the popover. The shortcut is shown on the last onboarding screen, under the popover's ask field and in Settings > Shortcuts. Before you have a model key, try an instant command such as "scroll down" from the onboarding dry run.
+**Talk: tap ⌃Space** (Control and Space) from any app and just talk: Freefall listens hands-free, starts while you are still speaking, takes corrections ("actually, make that Tokyo") and "stop" mid-task, and ignores talk that is not for it. Tap ⌃Space again (or press Esc twice) to stop listening. Or **hold ⌃Space** for push to talk, and let go when you are done. Or type in the popover. The shortcut is shown on the last onboarding screen, under the popover's ask field and in Settings > Shortcuts. Before you have a model key, try an instant command such as "scroll down" from the onboarding dry run.
 
 **Permissions.** Onboarding walks you through each one and opens the right System Settings page.
 
@@ -171,7 +171,7 @@ freefall serve --provider openrouter:anthropic/claude-haiku-5.5 --decider openai
 |---|---|
 | Screen Recording | frames for the model |
 | Accessibility | pressing buttons, focusing fields and inserting text; posting input; noticing when you touch the mouse or keyboard |
-| Microphone | push to talk, open only while ⌃Space is held |
+| Microphone | open while ⌃Space is held, or after a tap until you tap again (hands-free) |
 | Input Monitoring | only if macOS refuses the listen-only input tap without it |
 
 **Four modes.** Pick one in the popover.
@@ -333,7 +333,7 @@ While Freefall runs, it streams your screen to the model you pick, like other sc
 | What | Whole screen (default) | Private mode (one app) |
 |---|---|---|
 | Screen frames | Every window on the display you use | That app's windows only, the rest black |
-| Voice | While you hold ⌃Space, or always while Live is on | Same |
+| Voice | While you hold ⌃Space, after a tap until you tap again, or always while Live is on | Same |
 | Accessibility text | The app being acted on; never password fields | That app only; never password fields |
 
 | Who gets it | What | How often |
@@ -364,7 +364,7 @@ Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 **Where do my keys go?** The app keeps them in your login Keychain and passes the ones the brain needs (your model's key, the Live model's key, and OpenAI's for voice) to the brain it starts, as environment variables of that one process. A brain you start yourself, and the command line, read your environment instead. Keys are never written to files or logs, and provider errors that echo a key back are scrubbed before they are shown or logged.
 
-**What leaves my Mac?** Your whole screen while Freefall runs (or one app's windows in Private mode), your voice while you hold ⌃Space or while Live is on, and the text of the app you are using, sent to the providers you picked. See [What leaves your computer](#what-leaves-your-computer). There is no telemetry. Pick a local model if nothing should leave the machine.
+**What leaves my Mac?** Your whole screen while Freefall runs (or one app's windows in Private mode), your voice while you hold ⌃Space, while hands-free listening is on (everything said near the Mac is transcribed to tell requests from side talk), or while Live is on, and the text of the app you are using, sent to the providers you picked. See [What leaves your computer](#what-leaves-your-computer). There is no telemetry. Pick a local model if nothing should leave the machine.
 
 **Will it take over my mouse?** Only in Drive mode, which you have to allow in Settings. Dry-run posts nothing, and Background acts in your apps while your pointer stays put. Esc twice stops everything in every mode.
 
