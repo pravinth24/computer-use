@@ -258,3 +258,10 @@ def test_lone_stop_with_nothing_running_does_nothing(monkeypatch):
             assert not s.busy() and s.tasks.db.execute("select count(*) from tasks").fetchone()[0] == 0
 
     asyncio.run(run())
+
+
+def test_open_chrome_means_google_chrome():
+    from deepdive import instant
+    assert instant.match("Could you open Chrome?") is None or instant.match("open Chrome").text == "Google Chrome"
+    assert instant.match("open Chrome").text == "Google Chrome"
+    assert instant.match("open Notes").text == "Notes"

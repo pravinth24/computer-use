@@ -70,6 +70,18 @@ _REPEAT = re.compile(
 )
 
 
+# What people say for apps whose real names differ ("Chrome" is "Google Chrome").
+APP_ALIASES = {
+    "chrome": "Google Chrome", "settings": "System Settings",
+    "system preferences": "System Settings", "preferences": "System Settings",
+    "vs code": "Visual Studio Code", "vscode": "Visual Studio Code", "code": "Visual Studio Code",
+    "word": "Microsoft Word", "excel": "Microsoft Excel", "powerpoint": "Microsoft PowerPoint",
+    "outlook": "Microsoft Outlook", "teams": "Microsoft Teams", "edge": "Microsoft Edge",
+    "app store": "App Store", "facetime": "FaceTime", "textedit": "TextEdit",
+    "whatsapp": "WhatsApp", "iterm": "iTerm", "firefox": "Firefox",
+}
+
+
 class InstantError(ValueError):
     """A matched command that cannot run here; the message is for the user."""
 
@@ -153,7 +165,7 @@ def match(text: str, *, last_scroll: tuple[float, int, int] | None = None, now: 
             or name.lower() in {"tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}
         ):
             return None
-        return Intent("open", text=name)
+        return Intent("open", text=APP_ALIASES.get(name.lower(), name))
 
     m = _SCROLL.match(low)
     if m:

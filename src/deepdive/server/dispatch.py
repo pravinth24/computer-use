@@ -214,6 +214,10 @@ class SessionBrain(Brain):
         await self.report(timing)
         error = timing.extra.get("error")
         if error or timing.extra.get("verdict") == "deny":
+            import sys
+            print(f"command stopped: {cmd!s:.200} error={error} verdict={timing.extra.get('verdict')} "
+                  f"reason={str(timing.extra.get('reason') or timing.extra.get('message') or '')[:200]}",
+                  file=sys.stderr, flush=True)
             self._done_summary = None
             self.interrupt("command rejected")
             if error == "stale_target":
