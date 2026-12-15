@@ -39,6 +39,15 @@ INCOMPLETE_TAIL = re.compile(
 FILLER = re.compile(r"^(?:\s*\b(?:okay|ok|so|um+|uh+|er+|hey|right|well|alright|hmm+)\b[\s,.!?]*)+", re.I)
 
 
+def trails_off(text: str) -> bool:
+    """"Okay, can you" still has more coming. The recognizer often closes a
+    fragment with "?" or ".", so look past closing punctuation (but not "...")."""
+    t = text.rstrip()
+    if not t.endswith(("...", "…")):
+        t = t.rstrip("?.!\"'” ")
+    return bool(INCOMPLETE_TAIL.search(t))
+
+
 def norm(text: str) -> str:
     """Compare transcripts without case, punctuation or filler words."""
     t = FILLER.sub("", text.lower())
@@ -165,7 +174,7 @@ class Listener:
                 self._log("early_open", heard)
                 await self.s.heard(heard, source="partial")
             return
-        if self.s.speculating() or self.s.busy() or INCOMPLETE_TAIL.search(heard):
+        if self.s.speculating() or self.s.busy() or trails_off(heard):
             return
         p = await self._judge(heard, partial=True)
         if p is not None and p >= 0.85 and self.speaking:
@@ -210,7 +219,7 @@ class Listener:
             # Push to talk: the keys say it was for us and it is finished.
             await self.s.heard(text, source="final", opened_early=early)
             return
-        trailing = bool(INCOMPLETE_TAIL.search(text))
+        trailing = trails_off(text)
         if not trailing and self.s.instant_command(text):
             # "open Notes", "search for ...": command-shaped, so it is for us
             # and finished. The judge would only add a second.

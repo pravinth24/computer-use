@@ -108,7 +108,7 @@ async def run_one(sc, talk: str, log) -> dict:
     def note_speech(path, parts, end):
         with wave.open(path) as w:
             dur = w.getnframes() / w.getframerate()
-        spoken.append({"wall": round(wall + end - dur, 3), "dur": round(dur, 3), "wav": path, "text": " ".join(parts)})
+        spoken.append({"wall": round(wall + end - dur, 3), "dur": round(dur, 3), "wav": path, "text": " ".join(p for p in parts if isinstance(p, str))})
 
     t_end = await app.speak(wav, talk=talk)
     note_speech(wav, sc.speech, t_end)

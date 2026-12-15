@@ -13,7 +13,7 @@ from freefall import instant
 from freefall.config import Config
 from freefall.providers.fake import FakeProvider
 from freefall.server import Hub
-from freefall.server.hearing import INCOMPLETE_TAIL, norm
+from freefall.server.hearing import INCOMPLETE_TAIL, norm, trails_off
 from freefall.server.session import HEADER, STOP_WORDS
 
 from test_server import ack, frame, send, until
@@ -202,3 +202,8 @@ def test_trailing_words_mark_an_unfinished_request():
         assert INCOMPLETE_TAIL.search(t), t
     for t in ("Open Notes.", "turn off Bluetooth", "play Here Comes the Sun"):
         assert not INCOMPLETE_TAIL.search(t), t
+
+
+def test_trailing_off_looks_past_closing_punctuation():
+    assert trails_off("Okay, can you?") and trails_off("Open the.") and trails_off("um...")
+    assert not trails_off("Open Notes.") and not trails_off("Can you open Notes?")
