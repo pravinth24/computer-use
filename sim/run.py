@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import wave
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -101,7 +102,16 @@ async def run_one(sc, talk: str, log) -> dict:
     await asyncio.sleep(1.0)
     wav = str(voices.build(sc.speech))
     t_start = app.now()
+    wall = time.time() - app.now()  # session time + wall = wall clock (for the video)
+    spoken = []
+
+    def note_speech(path, parts, end):
+        with wave.open(path) as w:
+            dur = w.getnframes() / w.getframerate()
+        spoken.append({"wall": round(wall + end - dur, 3), "dur": round(dur, 3), "wav": path, "text": " ".join(parts)})
+
     t_end = await app.speak(wav, talk=talk)
+    note_speech(wav, sc.speech, t_end)
     later = []
     last_speech = [t_end]  # session time the latest speech ended
     for delay, parts in sc.later:
@@ -109,6 +119,7 @@ async def run_one(sc, talk: str, log) -> dict:
             await asyncio.sleep(max(0, t_end + delay - app.now()))
             w = str(voices.build(parts))
             last_speech[0] = await app.speak(w, talk=talk)
+            note_speech(w, parts, last_speech[0])
         later.append(asyncio.create_task(say_later()))
     if sc.esc_at is not None:
         async def esc():
@@ -151,6 +162,14 @@ async def run_one(sc, talk: str, log) -> dict:
         "timed_out": t_done is None and busy_seen,
         "actions": [l for _, l in acts], "n_actions": len(acts),
         "confirms": [s for _, s in app.confirms], "brain_errors": errors, "state": state,
+        "timeline": {
+            "speech": spoken,
+            "labels": [(round(wall + t, 3), d.get("label")) for t, k, d in app.events if k == "computer.label.updated"],
+            "heard": [(round(wall + t, 3), d.get("text"), bool(d.get("final"))) for t, k, d in app.events
+                      if k == "live.transcript" and d.get("role") == "user"],
+            "confirms": [(round(wall + t, 3), c) for t, c in app.confirms],
+            "actions": [(round(wall + t, 3), l) for t, l, ok in app.actions],
+        },
     }
 
 
@@ -196,6 +215,7 @@ async def main() -> None:
         rec = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab", "-framerate", "15", "-video_size",
                                 f"{desktop.W}x{desktop.H}", "-i", desktop.DISPLAY, "-c:v", "libx264", "-preset", "ultrafast",
                                 "-pix_fmt", "yuv420p", args.record], stdin=subprocess.PIPE)
+        rec_start = time.time()
     b = brain(args, runs)
     names = args.only.split(",") if args.only else [s.name for s in SCENARIOS]
     skip = set(filter(None, args.skip.split(",")))
@@ -230,6 +250,10 @@ async def main() -> None:
             b.kill()
         if rec:
             rec.communicate(b"q")
+            # sim/video.py adds the voice and captions from this.
+            Path(args.record + ".json").write_text(json.dumps(
+                {"start": rec_start, "runs": [{"scenario": r["scenario"], "ok": r["ok"], **r.get("timeline", {})}
+                                              for r in rows]}))
         subprocess.run(["pkill", "-f", "sim-chrome-"], capture_output=True)
         desktop.stop()
     print()

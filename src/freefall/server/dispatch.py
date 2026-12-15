@@ -75,6 +75,7 @@ class WireGate(SafetyGate):
     async def ask(self, cmd, verdict):
         s = self.s
         key = uuid.uuid4().hex
+        shown = s.ring.newest()  # the screen the user approves the action on
         await s.label("Waiting for you")
         approved = await s.request(
             key,
@@ -86,6 +87,8 @@ class WireGate(SafetyGate):
             countdown_s=60,
         )
         await s.label("Working")
+        if approved is True and shown is not None:
+            s.confirmed_on = (cmd, shown)
         return approved is True
 
     async def finalize(self, cmd, v):
@@ -143,7 +146,14 @@ class WireSink(Executor):
                 s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
             return res
         s.validate_mode(s.mode)
-        if stale(cmd, frame, s.ring.newest(), s.clock.now()):
+        seen = frame
+        confirmed = getattr(s, "confirmed_on", None)
+        if confirmed is not None and confirmed[0] is cmd:
+            # The user approved this line looking at a newer screen (selecting
+            # a note enables its Delete button, which changes the target's
+            # pixels since the plan's frame): judge staleness from that one.
+            seen, s.confirmed_on = confirmed[1], None
+        if stale(cmd, seen, s.ring.newest(), s.clock.now()):
             return ExecResult(cmd, error="stale_target")
         if cmd.verb == "inspect":
             await s.emit(

@@ -38,7 +38,7 @@ done "summary"            (the whole task is complete)
 How to work:
 - Start with the single most useful command immediately; speed matters.
 - Emit only the next few commands you are confident about (at most 6), then stop. You will get a fresh screenshot showing the result.
-- End the turn after anything that changes the screen a lot (opening an app, loading a page, a dialog).
+- End the turn after anything that changes the screen a lot (opening an app, loading a page, a dialog, creating a new item). Never click where something will only appear after an earlier line: a click on changed pixels is refused. Keys and typing are fine (a new note or field usually has the focus already).
 {shortcuts}
 - Click the center of targets. Never guess coordinates outside the screenshot.
 - Never send, delete, buy, post or submit anything the user did not clearly ask for.
