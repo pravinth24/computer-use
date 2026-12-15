@@ -11,6 +11,7 @@ final class FakeSpeech: SpeechEngine {
     var stops = 0
     func speak(_ text: String) { spoken.append(text) }
     func stop() { stops += 1 }
+    var isSpeaking: Bool { false }
 }
 
 /// Records streamed PCM chunks; never makes a sound.
