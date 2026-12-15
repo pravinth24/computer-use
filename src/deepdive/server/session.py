@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import re
+import sys
 import struct
 import uuid
 from contextlib import AsyncExitStack
@@ -35,6 +36,15 @@ STOP_WORDS = re.compile(
     r"(?:\s+(?:it|that|this|now|please|deepdive))*$",
     re.I,
 )
+
+
+def task_failed(exc: BaseException) -> str:
+    """Log the traceback to the brain log; tell the user what they can fix."""
+    import traceback
+    print("task failed:\n" + "".join(traceback.format_exception(exc)), file=sys.stderr, flush=True)
+    if "fresh frame" in str(exc):
+        return "Task failed: can't see the screen. Check Screen Recording for Deep Dive in System Settings > Privacy & Security."
+    return "Task failed"
 
 
 class NoModel:
@@ -671,9 +681,9 @@ class Session:
             self.stopped.add(t.id)
             self.tasks.note(message, t.id)
             await self.emit("error", code="timeout", message=message)
-        except Exception:
+        except Exception as exc:
             self.stopped.add(t.id)
-            await self.emit("error", code="task", message="Task failed")
+            await self.emit("error", code="task", message=task_failed(exc))
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()
@@ -744,9 +754,9 @@ class Session:
             self.stopped.add(t.id)
             self.tasks.note(message, t.id)
             await self.emit("error", code="timeout", message=message)
-        except Exception:
+        except Exception as exc:
             self.stopped.add(t.id)
-            await self.emit("error", code="task", message="Task failed")
+            await self.emit("error", code="task", message=task_failed(exc))
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()

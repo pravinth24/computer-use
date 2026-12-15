@@ -238,3 +238,23 @@ def test_misheard_open_before_an_app_is_repaired():
     assert repair("Urban planning is hard") == "Urban planning is hard"
     assert repair("I often notes") == "I often notes"
     assert repair("Open Notes") == "Open Notes"
+
+
+def test_fresh_frame_failure_names_screen_recording():
+    from deepdive.server.session import task_failed
+    assert "Screen Recording" in task_failed(ValueError("waiting for a fresh frame"))
+    assert task_failed(RuntimeError("boom")) == "Task failed"
+
+
+def test_lone_stop_with_nothing_running_does_nothing(monkeypatch):
+    monkeypatch.setenv("DEEPDIVE_FAKE_ANSWERS", json.dumps({"addressed_to_agent": 0.8, "intent_complete": 0.9}))
+
+    async def run():
+        async with app(stt="fake:Stop.") as (ws, s):
+            await mic(ws, tone(0.6) + bytes(CHUNK * 20))
+            await asyncio.sleep(0.3)
+            kinds = [k for _, k, _ in s.listener.events]
+            assert "stop" in kinds and "judge" not in kinds and "speculate" not in kinds
+            assert not s.busy() and s.tasks.db.execute("select count(*) from tasks").fetchone()[0] == 0
+
+    asyncio.run(run())

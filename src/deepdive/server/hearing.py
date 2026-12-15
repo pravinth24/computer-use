@@ -302,6 +302,12 @@ class Listener:
             # Push to talk: the keys say it was for us and it is finished.
             await self.s.heard(text, source="final", opened_early=early)
             return
+        from .session import STOP_WORDS
+        if STOP_WORDS.match(norm(text)):
+            # "Stop": no judge and no planning. With nothing running it does nothing.
+            self._log("stop", text)
+            await self.s.heard(text, source="final", opened_early=early)
+            return
         trailing = trails_off(text)
         if not trailing and self.s.instant_command(text):
             # "open Notes", "search for ...": command-shaped, so it is for us
