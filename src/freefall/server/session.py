@@ -117,6 +117,7 @@ class Session:
             partial_every_s=getattr(cfg, "listen_partial_every_s", 0.7),
             incomplete_wait_s=getattr(cfg, "listen_incomplete_wait_s", 2.5),
         )
+        self.last_request = None  # (clock time, words) of the last spoken request
         self.heard_audio = False  # audio since the last input.audio.end
         self.spec_text = None  # a request the planner started on before you finished
         self.spec_brain = None
@@ -421,7 +422,9 @@ class Session:
         if self.mode == "guide" and not force:
             return
         try:
-            await self.start(text, speculative=True)
+            await self.start(self.with_context(text), speculative=True)
+            if self.spec_brain is not None:
+                self.spec_text = text  # compared with the final transcript
         except Exception:
             self.spec_text = self.spec_brain = None
 
@@ -431,6 +434,7 @@ class Session:
         if self.guard_tripped() or self.live is not None or self.mode == "guide" and source == "partial":
             return
         said = norm(text)
+        said_raw = text
         if STOP_WORDS.match(said):
             if self.busy():
                 await self.stop(notify=False)
@@ -448,6 +452,7 @@ class Session:
             return
         if self.speculating():
             if norm(self.spec_text) == said:
+                self.last_request = (self.clock.now(), said_raw)
                 self._release_speculation()
                 return
             await self.stop(notify=False)  # it was not the whole request: plan again
@@ -467,7 +472,36 @@ class Session:
             if prev:
                 text = (f"{text}\n(While you were working on \"{prev}\" the user said the line above. "
                         "Follow it: it changes or replaces that request.)")
+        else:
+            text = self.with_context(text)
+        self.last_request = (self.clock.now(), said_raw)
         await self._start_heard(text)
+
+    RECENT_S = 20.0
+
+    def recent_request(self):
+        """The last spoken request, if it was under RECENT_S ago."""
+        if self.last_request and self.clock.now() - self.last_request[0] < self.RECENT_S:
+            return self.last_request[1]
+        return None
+
+    def with_context(self, text):
+        """ "Actually, make that Tokyo" means nothing alone: name the request
+        it follows. Command-shaped speech stands on its own."""
+        prev = self.recent_request()
+        if not prev or instant.match(text) is not None or norm(prev) == norm(text):
+            return text
+        return (f"{text}\n(Just before this, the user asked: \"{prev[:200]}\", which has finished. "
+                "If the line above corrects or follows up on it, act on that; otherwise it is a new request.)")
+
+    def judge_text(self, text):
+        """What the addressed/complete judge reads: the speech, after the last request if recent."""
+        prev = self.recent_request()
+        if not prev:
+            return text
+        return (f'Context: a few seconds ago the user asked the computer: "{prev[:200]}"\n'
+                f'Judge only what the user says now (a correction or follow-up to that request counts as '
+                f'addressed to the computer and complete if it says what to change): "{text}"')
 
     async def _start_heard(self, text):
         try:

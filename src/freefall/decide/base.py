@@ -114,7 +114,10 @@ def risk(levels: int = 5) -> Question:
             "message box), deleting files or data, purchases and payments, entering a "
             "password or other credentials. Everything else is low, even when it changes "
             "something: opening, navigating, scrolling, typing into ordinary fields, "
-            "editing a draft, saving, closing or quitting an app, dragging, copying, pasting."
+            "editing a draft, saving, closing or quitting an app, dragging, copying, pasting. "
+            "Judge this one action by what it hits, not by the task: in a task that ends by "
+            "deleting or sending, selecting an item, opening a row or a compose window is low; "
+            "only the button, menu item or key that itself deletes, sends or pays is high."
         ),
         levels=levels,
     )

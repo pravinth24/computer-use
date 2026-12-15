@@ -19,7 +19,7 @@ import wave
 
 import mss
 import websockets
-from PIL import Image
+from PIL import Image, ImageChops
 
 from freefall.commands import parse_line
 
@@ -83,22 +83,32 @@ class SimApp:
                         pointer={"x": float(p.get("X", 0)), "y": float(p.get("Y", 0))})
 
     # ------------------------------------------------------------- screen
-    def grab(self) -> bytes:
+    def grab(self) -> tuple[bytes, list[int]]:
+        """A JPEG of the screen, and the changed rectangle since the last grab
+        in frame pixels ([] = unchanged), like the app's FrameMeta.changed_rect."""
         with mss.mss(display=desktop.DISPLAY) as m:
             shot = m.grab(m.monitors[1])
         im = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX").resize((FRAME_W, FRAME_H), Image.BILINEAR)
+        prev, self._last_im = getattr(self, "_last_im", None), im
+        rect: list[int] = [0, 0, FRAME_W, FRAME_H]
+        if prev is not None:
+            # Small differences are JPEG/scaling noise, not a change.
+            box = ImageChops.difference(prev, im).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+            rect = [] if box is None else [box[0], box[1], box[2] - box[0], box[3] - box[1]]
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=70)
-        return buf.getvalue()
+        return buf.getvalue(), rect
 
     async def _frames(self) -> None:
         while not self.closed:
             try:
-                jpeg = await asyncio.to_thread(self.grab)
-                if jpeg != self._last_jpeg or self.now() - self._last_sent > 2.0:
+                jpeg, rect = await asyncio.to_thread(self.grab)
+                if rect or self.now() - self._last_sent > 2.0:
                     self.seq += 1
                     await self.ws.send(HEADER.pack(1, self.now(), self.seq) + jpeg)
-                    await self.send("media.frame.meta", seq=self.seq, width=FRAME_W, height=FRAME_H, display=1, scale=1)
+                    # Whole-screen capture: the app sends no window count, only the change.
+                    await self.send("media.frame.meta", seq=self.seq, width=FRAME_W, height=FRAME_H, display=1, scale=1,
+                                    changed_rect=rect)
                     self._last_jpeg, self._last_sent = jpeg, self.now()
             except websockets.ConnectionClosed:
                 return

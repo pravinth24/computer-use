@@ -179,7 +179,8 @@ class Listener:
         if d is None:
             return 1.0
         try:
-            answers = await asyncio.wait_for(d.decide([dq.addressed_to_agent(), INTENT_COMPLETE], text=text), 4.0)
+            context = self.s.judge_text(text) if hasattr(self.s, "judge_text") else text
+            answers = await asyncio.wait_for(d.decide([dq.addressed_to_agent(), INTENT_COMPLETE], text=context), 4.0)
         except Exception:
             return None
         probs = [a.probability for a in answers if a.probability is not None]
