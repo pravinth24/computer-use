@@ -47,6 +47,52 @@ ACKNOWLEDGEMENT = re.compile(
 )
 
 
+# Short commands from a live mic come back misheard: "Open Notes" was
+# transcribed as "Urban Notes" (15 Dec 2026) and then ignored as side talk.
+# A first word that sounds like "open" followed by an app name is "open".
+MISHEARD_OPEN = {"urban", "often", "oven", "hoping", "hopping", "opening", "oppen", "upon", "open up", "opened", "opens"}
+COMMON_APPS = {
+    "notes", "calculator", "safari", "chrome", "google chrome", "mail", "messages", "calendar",
+    "reminders", "finder", "music", "photos", "maps", "facetime", "terminal", "settings",
+    "system settings", "app store", "preview", "textedit", "pages", "numbers", "keynote",
+    "slack", "spotify", "zoom", "whatsapp", "firefox", "arc", "notion", "contacts", "weather",
+    "clock", "podcasts", "news", "stocks", "books", "freeform", "shortcuts", "activity monitor",
+    "visual studio code", "vs code", "cursor", "discord", "figma", "word", "excel", "powerpoint",
+}
+
+
+def installed_apps() -> set[str]:
+    """Lower-case names of the .app bundles on this Mac (empty elsewhere)."""
+    import os
+    names = set()
+    for d in ("/Applications", "/System/Applications", "/System/Applications/Utilities",
+              os.path.expanduser("~/Applications")):
+        try:
+            names.update(n[:-4].lower() for n in os.listdir(d) if n.endswith(".app"))
+        except OSError:
+            pass
+    return names
+
+
+_APPS: set[str] | None = None
+
+
+def repair(text: str) -> str:
+    """"Urban Notes." -> "Open Notes.": fix a misheard "open" before an app name."""
+    global _APPS
+    m = re.match(r"^(\W*(?:(?:okay|ok|so|um+|uh+|hey|please)[\s,]+)*)(\w+(?:\s+up)?)\s+(.+?)([.!?]*)$", text.strip(), re.I)
+    if not m or m.group(2).lower() not in MISHEARD_OPEN:
+        return text
+    app = m.group(3).strip().lower()
+    if app.startswith("the "):
+        app = app[4:]
+    if _APPS is None:
+        _APPS = COMMON_APPS | installed_apps()
+    if app not in _APPS:
+        return text
+    return f"{m.group(1)}Open {m.group(3).strip()}{m.group(4)}"
+
+
 def trails_off(text: str) -> bool:
     """"Okay, can you" still has more coming. The recognizer often closes a
     fragment with "?" or ".", so look past closing punctuation (but not "...")."""
@@ -189,7 +235,7 @@ class Listener:
             return
         if not text or not self.speaking:
             return
-        heard = (self.pending_prefix + " " + text).strip()
+        heard = repair((self.pending_prefix + " " + text).strip())
         self._log("partial", heard)
         await self.s.heard_partial(heard)
         if len(norm(heard).split()) < self.min_partial_words and not self.s.instant_open(heard, dry=True):
@@ -235,6 +281,10 @@ class Listener:
         if self.pending_prefix:
             text = (self.pending_prefix + " " + text).strip()
             self.pending_prefix = ""
+        fixed = repair(text)
+        if fixed != text:
+            self._log("repaired", f"{text} -> {fixed}")
+            text = fixed
         if not norm(text):
             await self.s.not_heard()
             return

@@ -227,3 +227,14 @@ def test_acknowledgements_are_not_requests():
         assert ACKNOWLEDGEMENT.match(norm(t)), t
     for t in ("yes", "no", "done with the email send it", "open notes"):
         assert not ACKNOWLEDGEMENT.match(norm(t)), t
+
+
+def test_misheard_open_before_an_app_is_repaired():
+    from deepdive.server.hearing import repair
+    assert repair("Urban Notes.") == "Open Notes."
+    assert repair("often calculator") == "Open calculator"
+    assert repair("Okay, hoping Safari") == "Okay, Open Safari"
+    # Not an app, or not a misheard verb: left alone.
+    assert repair("Urban planning is hard") == "Urban planning is hard"
+    assert repair("I often notes") == "I often notes"
+    assert repair("Open Notes") == "Open Notes"

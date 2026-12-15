@@ -121,8 +121,11 @@ class OpenRouterTranscription:
     """
 
     _PROMPT = (
-        "Transcribe the audio verbatim, including false starts. Reply with the transcript only, "
-        "or nothing if there is no speech."
+        "The audio is someone at a Mac, usually speaking short commands to a computer assistant: "
+        "open an app (Open Notes, Open Safari, Open Calculator), search for something, click, type, "
+        "write a note or an email, scroll, stop. Prefer those words and Mac app names when the audio "
+        "allows them. Transcribe the audio verbatim, including false starts. Reply with the "
+        "transcript only, or nothing if there is no speech."
     )
     FALLBACKS = ("xiaomi/mimo-v2.6-flash", "qwen/qwen3.8-omni-flash")
     HEDGE_S = 1.6
