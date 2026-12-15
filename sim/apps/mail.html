@@ -1,0 +1,22 @@
+<!doctype html><html><head><title>Mail</title><link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body><div class="bar"><h1>Mail</h1><button id="compose" aria-label="Compose">✉ New Message</button></div>
+<div class="cols"><div class="side" id="list"></div><div class="main" id="main"></div></div>
+<script>
+const inbox = [{from: 'Priya Shah', subject: 'Lunch on Friday?', body: 'Are you free for lunch on Friday at 12?'},
+  {from: 'School Office', subject: 'Excursion form', body: 'Please return the excursion form by Wednesday.'},
+  {from: 'Sam Lee', subject: 'Slides', body: 'Here are the slides from today.'}];
+const sent = [];
+const list = document.getElementById('list'), main = document.getElementById('main');
+inbox.forEach((m, i) => { const d = document.createElement('div'); d.className = 'item'; d.innerHTML = '<b></b><br><span></span>'; d.children[0].textContent = m.from; d.children[2].textContent = m.subject; d.onclick = () => show(m); list.appendChild(d); });
+function show(m) { main.innerHTML = '<h2></h2><p style="color:#6e6e73"></p><p></p>'; main.children[0].textContent = m.subject; main.children[1].textContent = 'From ' + m.from; main.children[2].textContent = m.body; }
+function compose() {
+  main.innerHTML = '<label>To</label><input id="to"><label>Subject</label><input id="subject"><label>Message</label><textarea id="msg" style="height:240px"></textarea><p><button class="primary" id="send">Send</button></p>';
+  document.getElementById('to').focus();
+  document.getElementById('send').onclick = () => {
+    sent.push({to: to.value, subject: subject.value, body: msg.value});
+    report('mail', {sent}); main.innerHTML = '<p>Message sent.</p>';
+  };
+}
+document.getElementById('compose').onclick = compose;
+report('mail', {sent});
+</script></body></html>

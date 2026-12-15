@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1d1d1f; background: #fff; }
+.bar { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #f5f5f7; border-bottom: 1px solid #ddd; }
+.bar h1 { font-size: 15px; margin: 0 12px 0 0; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #c7c7cc; background: #fff; cursor: pointer; }
+button.primary { background: #0a84ff; color: #fff; border-color: #0a84ff; }
+input, textarea { font: inherit; padding: 6px 8px; border: 1px solid #c7c7cc; border-radius: 6px; width: 100%; }
+.cols { display: flex; height: calc(100vh - 44px); }
+.side { width: 260px; border-right: 1px solid #ddd; overflow: auto; background: #fafafa; }
+.side .item { padding: 10px 12px; border-bottom: 1px solid #eee; cursor: pointer; }
+.side .item.sel { background: #dbe9ff; }
+.main { flex: 1; padding: 16px; overflow: auto; }
+label { display: block; margin: 10px 0 4px; color: #6e6e73; font-size: 12px; }
+.row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #eee; max-width: 520px; }
+.switch { width: 44px; height: 26px; border-radius: 13px; background: #ccc; position: relative; cursor: pointer; border: none; padding: 0; }
+.switch.on { background: #34c759; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; transition: left .1s; }
+.switch.on::after { left: 21px; }

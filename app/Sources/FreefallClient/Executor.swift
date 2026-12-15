@@ -485,6 +485,13 @@ public final class Executor {
                 failed = e != nil
                 done.signal()
             }
+        case .web(let url):
+            // The default browser. OpenTarget only lets https URLs through.
+            guard let u = URL(string: url) else { return "open_failed" }
+            ws.open(u, configuration: cfg) { _, e in
+                failed = e != nil
+                done.signal()
+            }
         case .folder(let path):
             // Finder, never the folder's default handler: a folder only ever shows in Finder.
             guard let finder = ws.urlForApplication(withBundleIdentifier: "com.apple.finder") else { return "open_failed" }
@@ -522,6 +529,9 @@ public final class Executor {
             if !isTargetApp(path) { return fail("off_target_app") }
         case .folder:
             kind = "folder"
+            if targetApp != nil { return fail("off_target_app") }
+        case .web:
+            kind = "web"
             if targetApp != nil { return fail("off_target_app") }
         }
         if mode == .dryRun {

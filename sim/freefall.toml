@@ -1,0 +1,2 @@
+# Simulated desktop: web searches go to the local fixture search page.
+search_url = "http://127.0.0.1:8800/search?q={q}"

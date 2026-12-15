@@ -179,6 +179,13 @@ final class AppState: ObservableObject {
     @Published var tasks: [TaskRecord] = []
     @Published var draft = ""
     @Published var listening = false
+    /// Hands-free (tap ⌃Space, like Skydive): the mic stays open and the
+    /// brain finds where each request ends. Tap again, or Esc twice, to end.
+    @Published var handsFree = false
+    private var talkDownAt: Date?
+    private var talkDownEnded = false
+    /// A press shorter than this is a tap (hands-free); longer is push to talk.
+    static let tapSeconds = 0.35
     @Published var live = false
     @Published var liveDetail: String?
     @Published var liveProvider: String { didSet { defaults.set(liveProvider, forKey: "liveProvider") } }
@@ -452,6 +459,7 @@ final class AppState: ObservableObject {
             if !l.on && self.live { self.endLive(notify: false) }
         }
         s.events.say = { [weak self] text in self?.demoSaid = text }
+        s.events.stoppedByUser = { [weak self] in DispatchQueue.main.async { self?.endHandsFree() } }
         s.events.label = { [weak self] l in self?.label = BuddyState(label: l.label) }
         s.events.task = { [weak self] t in self?.taskUpdated(t) }
         s.events.commandDone = { [weak self] c, out in self?.commandDone(c, out) }
@@ -572,6 +580,44 @@ final class AppState: ObservableObject {
         overlay.model.set(state: .idle)
     }
 
+    /// ⌃Space went down. Hands-free on: end it. Otherwise start listening;
+    /// `talkUp` decides from the press length whether this was a tap.
+    func talkDown() {
+        talkDownAt = Date()
+        talkDownEnded = false
+        if handsFree {
+            endHandsFree()
+            talkDownEnded = true
+            return
+        }
+        startListening()
+    }
+
+    func talkUp() {
+        defer { talkDownAt = nil }
+        if talkDownEnded { talkDownEnded = false; return }
+        let held = talkDownAt.map { Date().timeIntervalSince($0) } ?? 1
+        if held < Self.tapSeconds, listening, !live {
+            handsFree = true  // a tap: keep the mic open
+            overlay.model.set(state: .listening, text: "Listening")
+            return
+        }
+        stopListening()
+    }
+
+    /// End the hands-free session: the mic closes, and anything you were
+    /// still saying is treated as finished.
+    func endHandsFree() {
+        guard handsFree else { return }
+        handsFree = false
+        guard listening else { return }
+        mic.stop()
+        listening = false
+        session?.endAudio()
+        overlay.model.setMicLevel(0)
+        overlay.model.set(state: .idle)
+    }
+
     /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
     func startListening() {
         session?.stopSpeaking()  // the talk shortcut silences Freefall at once
@@ -583,7 +629,9 @@ final class AppState: ObservableObject {
         mic.onChunk = { [weak self] c in
             guard let self else { return }
             self.audioSeq &+= 1
-            self.session?.sendAudio(c, seq: self.audioSeq)
+            // Hands-free: silence while Freefall speaks, so it never hears itself.
+            let quiet = self.handsFree && self.session?.isSpeaking == true
+            self.session?.sendAudio(quiet ? Data(count: c.count) : c, seq: self.audioSeq)
         }
         do {
             try mic.start()

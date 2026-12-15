@@ -72,6 +72,8 @@ public struct SessionEvents {
     public var liveState: (LiveState) -> Void = { _ in }
     public var liveTranscript: (LiveTranscript) -> Void = { _ in }
     public var liveActivity: (LiveActivity) -> Void = { _ in }
+    /// Esc twice or the Stop button: everything stops, a hands-free mic too.
+    public var stoppedByUser: () -> Void = {}
     public var axQuery: (AXQuery, Int, Double) -> Void = { _, _, _ in }  // (query, elements, ms)
     /// A point or ink line was shown on the overlay.
     public var guide: (GuideMark) -> Void = { _ in }
@@ -140,6 +142,7 @@ public final class ClientSession {
 
     /// Silence now (talk shortcut, Esc). Queued lines are dropped too.
     public func stopSpeaking() { speaker?.stop() }
+    public var isSpeaking: Bool { speaker?.isSpeaking ?? false }
 
     /// One Esc: stop talking and wipe the drawings. Esc twice still stops everything.
     func escapePressed() {
@@ -741,6 +744,7 @@ public final class ClientSession {
         case .killAll:
             halt(nack: .escape)
             stopped = true
+            events.stoppedByUser()
             overlay?.model.set(state: .paused, text: "Stopped")
         }
     }
@@ -748,6 +752,7 @@ public final class ClientSession {
     public func userStop() {
         stopped = true
         halt(nack: .escape)
+        events.stoppedByUser()
     }
 
     /// Cancel pending work, release held input, tell the brain.

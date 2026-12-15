@@ -1,0 +1,11 @@
+<!doctype html><html><head><title>System Settings</title><link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body><div class="bar"><h1>System Settings</h1></div><div class="cols"><div class="side"><div class="item sel">General</div><div class="item">Wi-Fi</div><div class="item">Bluetooth</div><div class="item">Appearance</div></div>
+<div class="main" id="main"></div></div>
+<script>
+const s = {'Wi-Fi': true, 'Bluetooth': true, 'Dark mode': false, 'Do Not Disturb': false, 'Night Shift': false};
+const main = document.getElementById('main');
+Object.keys(s).forEach(k => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<span></span><button class="switch" role="switch"></button>'; r.children[0].textContent = k;
+  const b = r.children[1]; b.setAttribute('aria-label', k); const set = () => { b.className = 'switch' + (s[k] ? ' on' : ''); b.setAttribute('aria-checked', s[k]); };
+  b.onclick = () => { s[k] = !s[k]; set(); report('settings', s); }; set(); main.appendChild(r); });
+report('settings', s);
+</script></body></html>

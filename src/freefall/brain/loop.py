@@ -46,6 +46,10 @@ class BrainConfig:
     dry_run: bool = True
     verify_done: bool = True
     done_threshold: float = 0.5  # step_done below this: keep going, or report unverified
+    # A done from a turn that ran no mutating line, after earlier turns acted,
+    # was said while looking at the result: take the planner's word instead
+    # of asking step_done (which misjudged deleted rows and result pages).
+    trust_seen_done: bool = True
     # After a turn that acted but did not say done, ask step_done about the
     # whole task while the next planner turn starts; at or above this the task
     # ends verified and that turn's commands never run. None disables it.
@@ -187,7 +191,11 @@ class Brain:
         self._last_dispatch_t: float | None = None
         self._watchers: list[asyncio.Task] = []  # app-response clocks, outlive their turn
         self._hold: asyncio.Event | None = None  # set = the next turn's commands may run
+        # Speculative start (server/hearing.py): planning began on a partial
+        # transcript; nothing runs until the final transcript sets this.
+        self.speech_gate: asyncio.Event | None = None
         self._turn_mutated = False
+        self._ever_mutated = False  # any earlier turn ran a mutating line
         self.last_point = None  # PointResult of the last `point` line
         self._inspected = False  # guide: this turn asked to inspect, so another turn follows
         self._showed = False  # guide: this turn had a line that was not refused
@@ -580,9 +588,12 @@ class Brain:
                 cmd, timing, assessment = item
                 if self._hold is not None:
                     await self._hold.wait()  # an overlapped step_done may still end the task
+                if self.speech_gate is not None:
+                    await self.speech_gate.wait()  # the user may still be finishing the request
                 await self._dispatch(cmd, timing, frame, assessment)
                 if cmd.verb in MUTATING and timing.extra.get("verdict") != "deny":
                     self._turn_mutated = True
+                    self._ever_mutated = True
                 if not self.cfg.dry_run and cmd.verb in MUTATING:
                     w = asyncio.create_task(self._watch_app_response(timing))
                     watchers.append(w)
@@ -917,9 +928,17 @@ class Brain:
                 break
             if self._done_summary is not None:
                 summary = self._done_summary
-                p = await self._verify_done(summary) if self.cfg.verify_done else None
+                seen = (
+                    self.cfg.trust_seen_done
+                    and not self._turn_mutated
+                    and self._ever_mutated
+                    and not self.cfg.dry_run
+                )
+                if seen:
+                    self._log("done_seen", turn=turn)
+                p = await self._verify_done(summary) if self.cfg.verify_done and not seen else None
                 result.verified_p = p
-                if self.cfg.verify_done and not self.cfg.dry_run and p is None:
+                if self.cfg.verify_done and not self.cfg.dry_run and p is None and not seen:
                     # The action may have succeeded. A missing verdict is no reason to repeat it.
                     result.status, result.summary = "unverified", summary
                     result.error = "model said done but step_done returned no verdict"

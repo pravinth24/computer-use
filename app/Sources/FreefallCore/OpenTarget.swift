@@ -11,6 +11,9 @@ import Foundation
 public enum OpenTarget: Equatable, Sendable {
     case folder(path: String)
     case app(path: String)
+    /// An https page in the default browser: "search for X" opens the
+    /// results page directly (src/freefall/instant.py), like Skydive.
+    case web(url: String)
 
     /// Spoken folder names -> path under the home folder ("" = home itself),
     /// or an absolute path.
@@ -32,20 +35,27 @@ public enum OpenTarget: Equatable, Sendable {
                                list: (String) -> [String]) -> OpenTarget? {
         let n = name.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty, !n.contains("\0") else { return nil }
+        if n.lowercased().hasPrefix("https://") {
+            guard let u = URL(string: n), u.scheme?.lowercased() == "https", let host = u.host, !host.isEmpty,
+                  u.user == nil, u.password == nil else { return nil }
+            return .web(url: u.absoluteString)
+        }
         if n.hasPrefix("/") || n == "~" || n.hasPrefix("~/") {
             let raw = n.hasPrefix("~") ? home + n.dropFirst() : n
             let path = (raw as NSString).standardizingPath
             return isFolder(path) ? .folder(path: path) : nil
         }
         let low = n.lowercased()
+        // An app first: "open music" means the Music app, not ~/Music.
+        if !n.contains("/") {
+            let want = low.hasSuffix(".app") ? low : low + ".app"
+            for dir in appDirectories(home: home) {
+                if let hit = list(dir).first(where: { $0.lowercased() == want }) { return .app(path: dir + "/" + hit) }
+            }
+        }
         if let sub = folders[low] {
             let path = sub.hasPrefix("/") ? sub : sub.isEmpty ? home : home + "/" + sub
             if isFolder(path) { return .folder(path: path) }
-        }
-        guard !n.contains("/") else { return nil }
-        let want = low.hasSuffix(".app") ? low : low + ".app"
-        for dir in appDirectories(home: home) {
-            if let hit = list(dir).first(where: { $0.lowercased() == want }) { return .app(path: dir + "/" + hit) }
         }
         return nil
     }

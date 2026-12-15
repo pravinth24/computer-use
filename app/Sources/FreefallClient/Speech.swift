@@ -14,6 +14,9 @@ public protocol SpeechEngine: AnyObject {
     func speak(_ text: String)
     /// Stop now and drop everything queued.
     func stop()
+    /// True while a line is playing or queued: a hands-free mic sends
+    /// silence then, so Freefall never hears its own voice as a request.
+    var isSpeaking: Bool { get }
 }
 
 /// What the user picked in Settings > Voice.
@@ -80,6 +83,7 @@ public final class SystemSpeech: SpeechEngine {
     }
 
     public func stop() { synth.stopSpeaking(at: .immediate) }
+    public var isSpeaking: Bool { synth.isSpeaking }
 
     /// Installed voices for the Settings picker: (identifier, "Name (language)").
     public static var voices: [(id: String, name: String)] {
@@ -155,6 +159,12 @@ public final class OpenAISpeech: SpeechEngine {
         let gen = generation
         if start { worker = Task { [weak self] in await self?.drain(gen) } }
         lock.unlock()
+    }
+
+    public var isSpeaking: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return worker != nil || fallback?.isSpeaking == true
     }
 
     public func stop() {

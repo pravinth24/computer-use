@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import re
 import struct
 import uuid
 from contextlib import AsyncExitStack
@@ -23,10 +24,17 @@ from ..tasks import TaskStore
 from ..elements import ElementStore
 from ..types import Frame
 from .dispatch import DryRunOnly, SessionBrain, WireGate, WireSink, scripted
+from .hearing import Listener, norm
 
 HEADER = struct.Struct(">BdI")
 MODES = {"dry-run", "background", "drive", "guide"}
 GUIDE_HISTORY = 6  # earlier question/answer pairs a Guide follow-up sees
+# Said while a task runs: stop it, no model involved.
+STOP_WORDS = re.compile(
+    r"^(?:no\s+)?(?:stop|cancel|never\s*mind|wait|hold\s+on|pause|abort|forget\s+it|that's\s+enough)"
+    r"(?:\s+(?:it|that|this|now|please|freefall))*$",
+    re.I,
+)
 
 
 class NoModel:
@@ -100,6 +108,18 @@ class Session:
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
         self.telemetry = None  # also set by the bench for planner runs
+        # Hands-free listening: the brain finds where each spoken request ends.
+        self.early_quiet = False  # the instant command being started came from a partial transcript
+        self.early_failed = False  # ...and it did not run
+        self.listener = Listener(
+            self,
+            hangover_ms=getattr(cfg, "listen_hangover_ms", 700),
+            partial_every_s=getattr(cfg, "listen_partial_every_s", 0.7),
+            incomplete_wait_s=getattr(cfg, "listen_incomplete_wait_s", 2.5),
+        )
+        self.heard_audio = False  # audio since the last input.audio.end
+        self.spec_text = None  # a request the planner started on before you finished
+        self.spec_brain = None
         if getattr(cfg, "log_sessions", False):
             from ..telemetry import Telemetry
 
@@ -211,10 +231,10 @@ class Session:
             self.live.feed_audio(payload)
             return
         if kind == 2:
-            if len(payload) % 2 or len(self.audio) + len(payload) > 24000 * 2 * 120:
-                self.audio.clear()
+            if len(payload) % 2 or len(payload) > 24000 * 2 * 10:
                 raise ValueError("invalid or oversized PCM16")
-            self.audio.extend(payload)
+            self.heard_audio = True
+            self.listener.feed(payload)
             return
         if kind != 1 or (self.ring.newest() and seq <= self.ring.seq):
             raise ValueError("invalid frame kind or sequence")
@@ -295,17 +315,13 @@ class Session:
                             }
                         )
             case "input.audio.end":
-                if (
-                    not self.audio
-                    or self.transcription
-                    and not self.transcription.done()
-                ):
-                    raise ValueError("missing audio or busy")
+                if not self.heard_audio:
+                    raise ValueError("missing audio")
+                self.heard_audio = False
                 # Where a spoken "click" lands: the pointer when the talk keys
                 # were released (instant commands).
                 self.request_pointer = _point(d.get("pointer"))
-                self.transcription = asyncio.create_task(self.listen(bytes(self.audio)))
-                self.audio.clear()
+                self.listener.released()
             case "input.text.append":
                 self.request_pointer = _point(d.get("pointer"))
                 await self.start(d["text"])
@@ -363,6 +379,106 @@ class Session:
                     await self.publish_tasks()
             case _:
                 raise ValueError("unknown event")
+
+    # -------------------------------------------------- what the user said
+    def busy(self):
+        return bool(self.job and not self.job.done())
+
+    def speculating(self):
+        return self.busy() and self.spec_text is not None
+
+    def instant_open(self, text, dry=False):
+        intent = instant.match(text)
+        return intent if intent is not None and intent.kind == "open" else None
+
+    async def heard_partial(self, text, final=False):
+        """Show what was heard so far (the overlay's transcript bubble)."""
+        await self.emit("live.transcript", role="user", text=text[:500], final=final)
+
+    async def not_heard(self, ignored=None):
+        if not self.busy():
+            await self.label("Listening")
+
+    async def listen_error(self):
+        await self.emit("error", code="audio", message="Cannot transcribe or start task")
+
+    def instant_command(self, text):
+        """True when the words are one of the instant commands (open, search, ...)."""
+        return instant.match(text) is not None and not self.target_app
+
+    async def drop_speculation(self):
+        """The judge said the speech was not a request: end the planning quietly."""
+        if self.speculating():
+            await self.stop(notify=False)
+            await self.label("Listening")
+
+    async def speculate(self, text, force=False):
+        """Start planning on a partial transcript. The planner thinks, but
+        nothing runs until the final transcript confirms the request.
+        force: the final transcript, planned while the judge runs."""
+        if self.busy() or self.guard_tripped() or self.live is not None or instant.match(text):
+            return
+        if self.mode == "guide" and not force:
+            return
+        try:
+            await self.start(text, speculative=True)
+        except Exception:
+            self.spec_text = self.spec_brain = None
+
+    async def heard(self, text, source="final", opened_early=None):
+        """A request heard in the audio: start it, confirm a speculative
+        start, stop on "stop", or redirect the running task."""
+        if self.guard_tripped() or self.live is not None or self.mode == "guide" and source == "partial":
+            return
+        said = norm(text)
+        if STOP_WORDS.match(said):
+            if self.busy():
+                await self.stop(notify=False)
+            await self.label("Listening")
+            return
+        if source == "partial":  # "open X" while you are still talking
+            if not self.busy():
+                # The partial may be cut mid-word ("open Note" of "open Notes"):
+                # if it fails, say nothing; the final transcript runs it again.
+                self.early_quiet, self.early_failed = True, False
+                try:
+                    await self._start_heard(text)
+                finally:
+                    self.early_quiet = False
+            return
+        if self.speculating():
+            if norm(self.spec_text) == said:
+                self._release_speculation()
+                return
+            await self.stop(notify=False)  # it was not the whole request: plan again
+        elif opened_early is not None:
+            if self.busy():
+                await asyncio.gather(self.job, return_exceptions=True)
+            if self.early_failed:
+                opened_early = ""  # the early open did not run: the final decides
+            same = self.instant_open(text)
+            if same is not None and norm(same.text) in opened_early:
+                return
+            if same is not None:
+                pass  # a different app: open it
+        elif self.busy():
+            prev = self.tasks.get(self.current).title if self.current and self.tasks.get(self.current) else ""
+            await self.stop(notify=False)
+            if prev:
+                text = (f"{text}\n(While you were working on \"{prev}\" the user said the line above. "
+                        "Follow it: it changes or replaces that request.)")
+        await self._start_heard(text)
+
+    async def _start_heard(self, text):
+        try:
+            await self.start(text)
+        except ValueError as exc:
+            await self.emit("error", code="audio", message=str(exc)[:200] or "Cannot start task")
+
+    def _release_speculation(self):
+        b, self.spec_brain, self.spec_text = self.spec_brain, None, None
+        if b is not None and b.speech_gate is not None:
+            b.speech_gate.set()
 
     def describe(self, t):
         if t is None:
@@ -434,6 +550,12 @@ class Session:
         state_hint = {k: v for k, v in self.state.items() if k != "drive_consent"}
         if state_hint:
             b.hints.append("Client state (untrusted): " + json.dumps(state_hint)[:1024])
+        if planning and not guide and not self.target_app:
+            example = instant.search_url("weather in Paris", self.cfg.search_url)
+            b.hints.append(
+                "To search the web, skip the browser's start page: open the results page directly, "
+                f'e.g. open "{example}", then work from the results.'
+            )
         if guide and self.guide_history:
             b.hints.append("Earlier in this conversation (oldest first):\n" + "\n".join(
                 f"- User asked: {q!r}; you answered: {a}" for q, a in self.guide_history[-GUIDE_HISTORY:]
@@ -444,7 +566,7 @@ class Session:
         if self.stopping or self.job and not self.job.done():
             raise ValueError("busy, stop the active task first")
 
-    async def start(self, text, mode=None, provider=None, decider=None, key=None):
+    async def start(self, text, mode=None, provider=None, decider=None, key=None, speculative=False):
         self.idle()
         if not text.strip():
             raise ValueError("empty task")
@@ -452,8 +574,11 @@ class Session:
         # Instant commands ("scroll down", "next tab", ...) run without a model.
         # A task re-activated from the list or sent to a named provider is
         # always planned by the model.
-        if key is None and provider is None:
+        if key is None and provider is None and not speculative:
             intent = instant.match(text, last_scroll=self.last_scroll, now=self.clock.now())
+            # Bound to one app (Private mode), "search for X" means in that app.
+            if intent is not None and intent.kind == "search" and self.target_app:
+                intent = None
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider)
         # A scripted planner (fake:demo and friends) replays fixed clicks and
@@ -467,9 +592,14 @@ class Session:
         except Exception:
             self.mode = previous
             raise
+        if speculative:
+            b.speech_gate = asyncio.Event()
+            self.spec_text, self.spec_brain = text, b
+        else:
+            self.spec_text = self.spec_brain = None
         t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         if self.telemetry:
-            self.telemetry.event("task_start", task_id=t.id, mode=self.mode)
+            self.telemetry.event("task_start", task_id=t.id, mode=self.mode, speculative=speculative)
         self.stopped.discard(t.id)
         self.current = t.id
         self.job = asyncio.create_task(self.plan(b, t))
@@ -532,7 +662,7 @@ class Session:
             self.telemetry.event("task_start", task_id=t.id, mode=self.mode, instant=intent.kind)
         self.stopped.discard(t.id)
         self.current = t.id
-        self.job = asyncio.create_task(self.run_instant(t, intent, decider))
+        self.job = asyncio.create_task(self.run_instant(t, intent, decider, quiet=self.early_quiet))
         return self.describe(t)
 
     def pointer_px(self, frame):
@@ -542,7 +672,7 @@ class Session:
         p = self.request_pointer
         return instant.pointer_in_frame(p["x"], p["y"], frame, self.displays) if p else None
 
-    async def run_instant(self, t, intent, decider=None):
+    async def run_instant(self, t, intent, decider=None, quiet=False):
         """The matched lines go through the same safety gate, mode checks and
         client acknowledgements as a model's lines; no model is called."""
         try:
@@ -551,7 +681,8 @@ class Session:
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
-                lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame),
+                                     url_template=getattr(self.cfg, "search_url", None))
                 b = self.brain(decider=decider, model=NoModel())
                 await self.publish_tasks()
                 await b.raw(lines)
@@ -562,11 +693,18 @@ class Session:
                 why = failed[0].extra.get("error") if failed and failed[0].extra.get("error") else (
                     "guide_mode" if failed and b.cfg.guide else "blocked by the safety gate" if failed else "stopped")
                 why = self.INSTANT_ERRORS.get(why.split(":")[0], why)
-                await self.emit("error", code="instant", message=f"“{t.title[:80]}” did not run: {why}"[:300])
+                if quiet:
+                    self.early_failed = True
+                    await self.label("Listening")
+                else:
+                    await self.emit("error", code="instant", message=f"“{t.title[:80]}” did not run: {why}"[:300])
         except instant.InstantError as exc:
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
-            await self.emit("error", code="instant", message=str(exc))
+            if quiet:
+                self.early_failed = True
+            else:
+                await self.emit("error", code="instant", message=str(exc))
         except TimeoutError:
             message = "Task exceeded its time limit"
             self.stopped.add(t.id)
@@ -666,6 +804,7 @@ class Session:
     async def stop(self, notify=True):
         self.stopping = True
         self.audio.clear()
+        self.spec_text = self.spec_brain = None
         if self.live is not None:
             self.live.cancel_tools()
         self.fresh_after = self.clock.now()
@@ -690,6 +829,7 @@ class Session:
             if self.capture:
                 cleanup.callback(self.capture.stop)
             cleanup.push_async_callback(self.live_stop, notify=False)
+            cleanup.push_async_callback(self.listener.close)
             await self.stop(False)
 
     async def call(self, op, **args):

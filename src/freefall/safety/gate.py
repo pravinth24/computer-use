@@ -92,6 +92,13 @@ CHECK_VERBS = {"click", "double", "drag", "type", "press", "el_press", "el_type"
 # question), `type #N "..."` like type (deny rules too). `focus #N` only moves
 # keyboard focus inside the target app, like a move: no risk check.
 TEXT_VERBS = {"type", "el_type"}
+# Checked by the offline heuristic only, never a model call on the critical
+# path: opening an app or a URL, and typing one line (a line break is
+# already a confirm rule). Neither sends, deletes or pays by itself; the
+# Return or click that would is checked in full.
+LOCAL_ONLY_VERBS = {"open", "type"}
+TYPED_SECRET = re.compile(r"\b(password|passcode|passphrase|pin|credentials?|security code|cvv|cvc)\b", re.I)
+CARD_NUMBER = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 
 
 @dataclass
@@ -101,6 +108,33 @@ class Verdict:
     risk: float | None = None  # normalized 0..1
     decision_ms: float | None = None
     backend: str = ""
+
+
+def target_view(frame: Frame, x: float, y: float, w: int = 560, h: int = 360) -> Frame | None:
+    """The part of `frame` around a click, with a red ring on the target.
+
+    A model judging "click 273 496" on a whole screenshot has to guess what
+    sits at those pixels; it missed Send buttons that way. A small crop with
+    the target marked is clearer, and fewer image tokens answer faster."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    try:
+        with Image.open(BytesIO(frame.jpeg)) as im:
+            im = im.convert("RGB")
+            left = int(min(max(0, x - w / 2), max(0, im.width - w)))
+            top = int(min(max(0, y - h / 2), max(0, im.height - h)))
+            crop = im.crop((left, top, min(im.width, left + w), min(im.height, top + h)))
+            cx, cy = x - left, y - top
+            d = ImageDraw.Draw(crop)
+            for r, width in ((18, 4), (26, 2)):
+                d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(255, 0, 0), width=width)
+            buf = BytesIO()
+            crop.save(buf, "JPEG", quality=80)
+    except Exception:
+        return None
+    return Frame(buf.getvalue(), crop.width, crop.height, frame.t, frame.seq, frame.display, label="click target")
 
 
 def normalized_score(a: Answer, levels: int) -> float | None:
@@ -175,12 +209,18 @@ class SafetyGate:
         what = element_text(cmd)
         target = f"\nTarget element (untrusted app text): {what}" if what else ""
         action = f"Proposed action: {cmd.raw}{target}"
-        text = f"{action}\n{context}".strip()
         images = [frame] if frame is not None else []
+        x, y = cmd.args.get("x"), cmd.args.get("y")
+        if frame is not None and isinstance(x, (int, float)) and isinstance(y, (int, float)):
+            view = target_view(frame, x, y)
+            if view is not None:
+                images = [view]
+                action += "\nThe image is the screen around the target, which is marked with a red ring."
+        text = f"{action}\n{context}".strip()
         t0 = time.perf_counter()
         answers = None
         backend = ""
-        if self.decider is not None:
+        if self.decider is not None and cmd.verb not in LOCAL_ONLY_VERBS:
             try:
                 answers = await asyncio.wait_for(
                     self.decider.decide([question], text=text, images=images), timeout=self.timeout_s
@@ -188,6 +228,14 @@ class SafetyGate:
                 backend = getattr(self.decider, "name", "decider")
             except Exception as exc:
                 backend = f"local (decider failed: {type(exc).__name__})"
+        if answers is None and cmd.verb == "type" and not what:
+            # Typed words are not an action: "buy milk" in a note pays for
+            # nothing. Typing is risky only when it enters a secret (the task
+            # says password, or the text looks like a card number); the Return
+            # or click that sends it is checked on its own.
+            secret = TYPED_SECRET.search(text) or CARD_NUMBER.search(cmd.raw)
+            answers = await self.fallback.decide([question], text="password" if secret else "")
+            backend = "local (typing)"
         if answers is None:
             # The keyword heuristic cannot see the screen. With an element it
             # knows what is pressed or typed into (button "Send"), so the

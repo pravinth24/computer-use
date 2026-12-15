@@ -42,6 +42,23 @@ import Testing
         #expect(resolve("Notes") == .app(path: "/System/Applications/Notes.app"))  // never Notes.txt
     }
 
+    @Test func prefersAnAppToAFolderOfTheSameName() {
+        let f: Set<String> = ["/Homes/me/Music"]
+        let a = ["/System/Applications": ["Music.app"]]
+        #expect(OpenTarget.resolve("music", home: home, isFolder: { f.contains($0) }, list: { a[$0] ?? [] })
+                == .app(path: "/System/Applications/Music.app"))
+        #expect(OpenTarget.resolve("music", home: home, isFolder: { f.contains($0) }, list: { _ in [] })
+                == .folder(path: "/Homes/me/Music"))
+    }
+
+    @Test func opensHttpsPagesOnly() {
+        #expect(resolve("https://www.google.com/search?q=koala+facts") == .web(url: "https://www.google.com/search?q=koala+facts"))
+        #expect(resolve("http://example.com") == nil)
+        #expect(resolve("https://user:pw@example.com") == nil)
+        #expect(resolve("file:///etc/passwd") == nil)
+        #expect(resolve("javascript:alert(1)") == nil)
+    }
+
     @Test func refusesFilesMissingThingsAndTraversal() {
         #expect(resolve("Nonexistent") == nil)
         #expect(resolve("") == nil)

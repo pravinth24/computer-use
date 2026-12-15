@@ -1,6 +1,9 @@
 """Instant commands: a small English grammar matched before any model call.
 
     open <app or folder>       -> open "<name>"
+    search for <words> | google <words> | look up <words>
+                               -> open "<search URL>" (the web search results page
+                                  in your default browser; `search_url` in config)
     scroll up|down [N]         -> scroll X Y 0 DY   (N notches of 3 lines, default 3)
     next tab | previous tab    -> press control+tab | press control+shift+tab
     zoom in | zoom out         -> press cmd+= | press cmd+-
@@ -36,7 +39,23 @@ MAX_OPEN_CHARS = 60
 _TASKY = re.compile(r"\b(and|then|in|into|on|onto|to|with|for|from|at|about|after|before|until|so|that|which|if)\b|[,;:!?]", re.I)
 _ARTICLE = re.compile(r"^(a|an|the|my|some|this|that|new)\b", re.I)
 _OPEN_NAME = re.compile(r"^[\w .'&+~/-]+$")
-_POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+|can you\s+|could you\s+)+", re.I)
+_POLITE = re.compile(
+    r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+|(?:can|could|would|will)\s+you(?:\s+please)?\s+"
+    r"|(?:okay|ok|so|um+|uh+|alright)[,\s]+)+",
+    re.I,
+)
+_SEARCH = re.compile(
+    r"^(?:search(?:\s+(?:the\s+web|google|online))?(?:\s+for)?|google|look\s+up|find\s+(?:me\s+)?(?:info|information)\s+(?:on|about))\s+(.+)$",
+    re.I,
+)
+# Phrases that make a search a job for the model: where to search, what to do after.
+_SEARCH_TASKY = re.compile(
+    r"\b(and|then|open|click|play|tab|window|app|amazon|youtube|spotify|maps|gmail|mail)\b|[,;:]"
+    r"|\b(in|on|inside|within|from|using|with)\s+(safari|chrome|google chrome|firefox|arc|edge|the browser|my browser|a new|new)\b",
+    re.I,
+)
+DEFAULT_SEARCH_URL = "https://www.google.com/search?q={q}"
+MAX_SEARCH_CHARS = 120
 _SCROLL = re.compile(
     r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|lines))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
     re.I,
@@ -70,8 +89,8 @@ class Intent:
 def _clean(text: str) -> str:
     s = text.strip().replace("’", "'")
     s = _POLITE.sub("", s)
-    s = re.sub(r"\s+please$", "", s, flags=re.I)
-    return s.rstrip(" .!").strip()
+    s = re.sub(r"[,\s]+please[.!?]?$", "", s, flags=re.I)
+    return s.rstrip(" .!?").strip()
 
 
 def _quoted(s: str) -> str | None:
@@ -112,6 +131,13 @@ def match(text: str, *, last_scroll: tuple[float, int, int] | None = None, now: 
         if not body or len(body) > MAX_TYPE_CHARS or "\n" in body or not body.isprintable():
             return None
         return Intent("type", text=body)
+
+    m = _SEARCH.match(s)
+    if m:
+        words = m.group(1).strip().strip("\"'“”").strip()
+        if words and len(words) <= MAX_SEARCH_CHARS and words.isprintable() and not _SEARCH_TASKY.search(words):
+            return Intent("search", text=words)
+        return None
 
     if verb == "open" and rest:
         name = re.sub(r"^(the|my)\s+", "", rest, flags=re.I).strip()
@@ -186,7 +212,14 @@ def _scaled(v: int, k: float) -> int:
     return int(math.copysign(max(40, round(abs(v) * k)), v))
 
 
-def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | None = None) -> list[str]:
+def search_url(words: str, template: str | None = None) -> str:
+    from urllib.parse import quote_plus
+
+    return (template or DEFAULT_SEARCH_URL).replace("{q}", quote_plus(words))
+
+
+def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | None = None,
+         url_template: str | None = None) -> list[str]:
     """Command lines for `intent` on a frame of `width` x `height` pixels.
 
     `pointer` is the user's pointer in that frame's pixels, or None when it
@@ -210,6 +243,8 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
         return ["type " + quote(intent.text)]
     if k == "open":
         return ["open " + quote(intent.text)]
+    if k == "search":
+        return ["open " + quote(search_url(intent.text, url_template))]
     if k == "click":
         if pointer is None:
             raise InstantError("Point at what to click, then hold the talk keys and say “click”: "

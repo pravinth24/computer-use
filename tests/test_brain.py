@@ -90,7 +90,7 @@ def test_context_carries_held_modifiers_and_confirmed_commands():
 
 
 def test_rejected_lines_feed_back_and_risky_commands_are_flagged():
-    scripts = ["click 99999 1\n", 'type "pay now"\ndone "x"\n']
+    scripts = ["click 99999 1\n", 'type "my card 4111 1111 1111 1111"\ndone "x"\n']
     decider = FakeDecider({"risk": 4})
     brain, provider, backend, _ = make(scripts, decider=decider)
     result = asyncio.run(brain.run("t"))
@@ -98,11 +98,12 @@ def test_rejected_lines_feed_back_and_risky_commands_are_flagged():
     assert "rejected 'click 99999 1'" in ctx2
     typed = [t for t in result.timings if t.command.startswith("type")][0]
     assert typed.extra["verdict"] == "confirm" and typed.extra["risk"] == 1.0
-    assert "risk" in decider.calls[0]["questions"]
+    # `type` is judged locally (a card number flags it), not by the remote decider.
+    assert all("risk" not in c["questions"] for c in decider.calls)
 
 
 def test_live_mode_denies_unconfirmed_risky_action():
-    brain, provider, backend, _ = make(['type "delete everything"\ndone "x"\n'], decider=FakeDecider({"risk": 4}))
+    brain, provider, backend, _ = make(['click 5 5\ndone "x"\n'], decider=FakeDecider({"risk": 4}))
     brain.cfg.dry_run = False
     brain.gate.live = True  # no confirm callback -> deny
     result = asyncio.run(brain.run("t"))

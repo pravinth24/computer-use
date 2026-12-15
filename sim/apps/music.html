@@ -1,0 +1,18 @@
+<!doctype html><html><head><title>Music</title><link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body><div class="bar"><h1>Music</h1><input id="q" placeholder="Search songs" style="width:260px"><span id="now" style="margin-left:auto;color:#6e6e73">Not playing</span></div>
+<div class="main"><table id="t" style="border-collapse:collapse;width:640px"></table></div>
+<script>
+const songs = [['Bohemian Rhapsody','Queen'],['Here Comes the Sun','The Beatles'],['Dancing Queen','ABBA'],['Shake It Off','Taylor Swift'],['Clair de Lune','Debussy'],['Lose Yourself','Eminem'],['Africa','Toto'],['Yellow','Coldplay']];
+let playing = null;
+function draw() {
+  const q = document.getElementById('q').value.toLowerCase(), t = document.getElementById('t'); t.innerHTML = '';
+  songs.filter(s => (s[0] + ' ' + s[1]).toLowerCase().includes(q)).forEach(s => {
+    const r = t.insertRow(); r.style.borderBottom = '1px solid #eee';
+    r.insertCell().textContent = s[0]; r.insertCell().textContent = s[1];
+    const b = document.createElement('button'); b.textContent = playing === s[0] ? '❚❚ Pause' : '▶ Play'; b.setAttribute('aria-label', 'Play ' + s[0]);
+    b.onclick = () => { playing = playing === s[0] ? null : s[0]; document.getElementById('now').textContent = playing ? 'Now playing: ' + playing : 'Not playing'; draw(); report('music', {playing}); };
+    const c = r.insertCell(); c.style.padding = '8px'; c.appendChild(b);
+  });
+}
+document.getElementById('q').oninput = draw; draw(); report('music', {playing});
+</script></body></html>

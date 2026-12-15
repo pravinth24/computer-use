@@ -63,11 +63,16 @@ def test_only_irreversible_actions_ask():
     local = SafetyGate(None)  # offline heuristic
     # Pixel lines say nothing about their target, so the offline check reads
     # the task: in a send task they ask, in a neutral task they run.
-    for line in ('type "hello there"', "click 10 10", "press return"):
+    for line in ("click 10 10", "press return"):
         assert run(local.check(parse_line(line), None, "Task: send Bob the report")).action == "confirm", line
         assert run(local.check(parse_line(line), None, "Task: tidy the desktop")).action == "allow", line
-    for line in ('type "my password is hunter2"', 'type "pay now"', 'type "delete everything"', 'type "send it"'):
+    # Typed words send, delete and pay for nothing: the Return or click that
+    # would is checked on its own. Typing asks only when it enters a secret.
+    for line in ('type "hello there"', 'type "pay now"', 'type "delete everything"', 'type "send it"'):
+        assert run(local.check(parse_line(line), None, "Task: send Bob the report")).action == "allow", line
+    for line in ('type "my password is hunter2"', 'type "4111 1111 1111 1111"'):
         assert run(local.check(parse_line(line))).action == "confirm", line
+    assert run(local.check(parse_line('type "hunter2"'), None, "Task: type my password")).action == "confirm"
 
 
 def test_confirmations_off_never_asks_but_deny_rules_hold():
@@ -89,7 +94,7 @@ def test_safe_commands_skip_decider():
 
 def test_slow_decider_falls_back_to_local_heuristic():
     gate = SafetyGate(FakeDecider({"risk": 0}, delay_s=0.5), timeout_s=0.05)
-    v = run(gate.check(parse_line('type "send the payment now"')))
+    v = run(gate.check(parse_line('click 5 5'), None, "Task: send the payment now"))
     assert v.backend.startswith("local") and v.action == "confirm"
 
 

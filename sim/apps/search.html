@@ -1,0 +1,14 @@
+<!doctype html><html><head><title>Search</title><link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body style="padding:24px 40px"><form action="/search"><input name="q" id="q" style="width:560px;font-size:16px;border-radius:20px;padding:10px 16px" placeholder="Search the web"></form><div id="res" style="margin-top:20px"></div>
+<script>
+const q = new URLSearchParams(location.search).get('q') || ''; document.getElementById('q').value = q;
+if (q) { document.title = q + ' - Search';
+  const words = q.split(/\s+/).filter(Boolean);
+  const res = document.getElementById('res');
+  [['Wikipedia', 'wiki'], ['Travel Guide', 'guide'], ['News', 'news'], ['Shop', 'shop']].forEach(([site, slug], i) => {
+    const d = document.createElement('div'); d.style.margin = '0 0 22px'; const a = document.createElement('a');
+    a.href = '/page?site=' + encodeURIComponent(site) + '&q=' + encodeURIComponent(q); a.textContent = q.replace(/\b\w/g, c => c.toUpperCase()) + ' - ' + site;
+    a.style.fontSize = '18px'; d.appendChild(a); const p = document.createElement('div'); p.style.color = '#4d5156'; p.textContent = 'Result ' + (i + 1) + ': everything about ' + q + ' on ' + site + '.'; d.appendChild(p); res.appendChild(d); });
+}
+report('browser', {query: q});
+</script></body></html>

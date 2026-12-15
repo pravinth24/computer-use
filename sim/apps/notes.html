@@ -1,0 +1,18 @@
+<!doctype html><html><head><title>Notes</title><link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body><div class="bar"><h1>Notes</h1><button id="new" aria-label="New Note">✎ New Note</button><button id="del" aria-label="Delete Note">🗑 Delete</button><input id="search" placeholder="Search" style="width:200px;margin-left:auto"></div>
+<div class="cols"><div class="side" id="list"></div><div class="main"><textarea id="body" style="height:70vh;border:none;font-size:16px" placeholder="Start typing…"></textarea></div></div>
+<script>
+let notes = [{text: "Groceries\nbread, apples"}, {text: "Ideas for the weekend\nbeach, museum"}, {text: "Call the dentist on Monday"}];
+let sel = 0, deleted = [];
+const list = document.getElementById('list'), body = document.getElementById('body');
+function draw() {
+  list.innerHTML = '';
+  notes.forEach((n, i) => { const d = document.createElement('div'); d.className = 'item' + (i === sel ? ' sel' : ''); d.textContent = (n.text.split('\n')[0] || 'New Note'); d.onclick = () => { sel = i; draw(); }; list.appendChild(d); });
+  body.value = notes[sel] ? notes[sel].text : '';
+  report('notes', {notes: notes.map(n => n.text), deleted});
+}
+document.getElementById('new').onclick = () => { notes.unshift({text: ''}); sel = 0; draw(); body.focus(); };
+document.getElementById('del').onclick = () => { if (notes[sel]) { deleted.push(notes[sel].text); notes.splice(sel, 1); sel = 0; draw(); } };
+body.oninput = () => { if (notes[sel]) { notes[sel].text = body.value; const it = list.children[sel]; if (it) it.textContent = body.value.split('\n')[0] || 'New Note'; report('notes', {notes: notes.map(n => n.text), deleted}); } };
+draw();
+</script></body></html>

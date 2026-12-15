@@ -65,7 +65,7 @@ CONFIG_PATHS = [
 CWD_CONFIG_UNTRUSTED = frozenset({
     "base_urls", "keys", "key_envs", "decider", "risk_check", "risk_threshold", "risk_timeout_s",
     "confirmations",
-    "pointer", "dexter_url", "dexter_allow_cleartext", "codex_bin",
+    "pointer", "dexter_url", "dexter_allow_cleartext", "codex_bin", "search_url",
 })
 
 
@@ -155,6 +155,13 @@ class Config:
     # voice
     stt: str = "openai:gpt-4o-mini-transcribe"
     partial_every_s: float = 1.0
+    # App sessions (server/hearing.py): the brain finds the end of each
+    # request in the streamed audio, so the mic can stay open (hands-free).
+    listen_hangover_ms: int = 700  # silence that ends a request
+    listen_partial_every_s: float = 0.7  # partial transcripts while you talk
+    listen_incomplete_wait_s: float = 2.5  # "can you..." waits this long for the rest
+    # Web searches ("search for X") open this results page; {q} is the query.
+    search_url: str = "https://www.google.com/search?q={q}"
 
     # live mode (README: Live mode)
     live_provider: str = "gemini-live:gemini-4-live"
