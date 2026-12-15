@@ -223,8 +223,15 @@ class FakeSTT:
         return " ".join(words[:n])
 
 
+# Used when the configured recognizer's vendor has no key but OpenRouter does
+# (an OpenRouter-only setup would otherwise hear nothing).
+OPENROUTER_STT = "openrouter:google/gemini-3.1-flash-lite"
+
+
 def make_stt(spec: str, config: Config) -> STT:
     vendor, model = split_spec(spec)
+    if vendor not in {"fake", "openrouter"} and not config.api_key(vendor) and config.api_key("openrouter"):
+        vendor, model = split_spec(OPENROUTER_STT)
     if vendor == "fake":
         return FakeSTT(model)
     if vendor in {"openai", "groq", "openai-compatible"}:

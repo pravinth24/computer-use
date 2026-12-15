@@ -235,7 +235,12 @@ class Listener:
                 self._log("speculate", text + " (final)")
         verdict = await self._judge(text, partial=False)
         if verdict is None:
-            addressed, complete = (0.0, 0.0) if self.decider else (1.0, 1.0)
+            # No verdict (the decision model failed): never drop a request for
+            # that. Command-shaped speech counts as for us; the rest asks the
+            # offline heuristic.
+            from ..decide.local import LocalDecider
+            a = await LocalDecider().decide([dq.addressed_to_agent()], text=text)
+            addressed, complete = (a[0].probability or 0.0), (0.0 if trailing else 1.0)
         else:
             addressed, complete = verdict
         if addressed < 0.5 and not early and not (self.s.speculating() and not overlapped):

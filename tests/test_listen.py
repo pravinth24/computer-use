@@ -207,3 +207,15 @@ def test_trailing_words_mark_an_unfinished_request():
 def test_trailing_off_looks_past_closing_punctuation():
     assert trails_off("Okay, can you?") and trails_off("Open the.") and trails_off("um...")
     assert not trails_off("Open Notes.") and not trails_off("Can you open Notes?")
+
+
+def test_openrouter_only_setup_still_hears(monkeypatch):
+    from deepdive.audio.stt import OpenRouterTranscription, make_stt
+    from deepdive.config import Config
+    for name in ("OPENAI_API_KEY", "DEEPDIVE_OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    cfg = Config()
+    if cfg.api_key("openai"):
+        return  # another env var supplies an OpenAI key here
+    assert isinstance(make_stt("openai:gpt-4o-mini-transcribe", cfg), OpenRouterTranscription)

@@ -33,9 +33,15 @@ DECIDERS: dict[str, str] = {
 }
 
 
+OPENROUTER_DECIDER = "structured:openrouter:google/gemini-3.1-flash-lite"
+
+
 def get_decider(spec: str, config: Config | None = None) -> Decider:
     config = config or Config()
     kind, rest = split_spec(spec)
+    if kind == "openai" and not config.api_key("openai") and config.api_key("openrouter"):
+        # An OpenRouter-only setup: the default OpenAI decider has no key.
+        kind, rest = split_spec(OPENROUTER_DECIDER)
     mod_name = DECIDERS.get(kind)
     if mod_name is None:
         raise ValueError(f"unknown decider {kind!r}; known: {', '.join(sorted(DECIDERS))}")
