@@ -853,7 +853,12 @@ class Session:
         self.stopping = False
         if notify:
             await self.label("Paused")
+        # Always tell the app: a dropped speculation, a redirect or "stop" would
+        # otherwise leave the old task showing as active there.
+        try:
             await self.publish_tasks()
+        except Exception:
+            pass  # the app is gone (session closing): nothing to tell
 
     async def close(self):
         async with AsyncExitStack() as cleanup:

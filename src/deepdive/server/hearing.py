@@ -40,6 +40,13 @@ INCOMPLETE_TAIL = re.compile(
 FILLER = re.compile(r"^(?:\s*\b(?:okay|ok|so|um+|uh+|er+|hey|right|well|alright|hmm+)\b[\s,.!?]*)+", re.I)
 
 
+ACKNOWLEDGEMENT = re.compile(
+    r"^(?:(?:ok|okay|alright|done|thanks|thank you|cheers|cool|great|nice|perfect|good|"
+    r"awesome|got it|that's it|all done|that's done)\s*)+$",
+    re.I,
+)
+
+
 def trails_off(text: str) -> bool:
     """"Okay, can you" still has more coming. The recognizer often closes a
     fragment with "?" or ".", so look past closing punctuation (but not "...")."""
@@ -230,6 +237,13 @@ class Listener:
             self.pending_prefix = ""
         if not norm(text):
             await self.s.not_heard()
+            return
+        if ACKNOWLEDGEMENT.match(norm(text)) and not self.pending_prefix:
+            # "Done.", "thanks", "okay": talk around a task, never a request.
+            self._log("final", text)
+            self._log("ignored", text + " (acknowledgement)")
+            await self.s.heard_partial(text, final=True)
+            await self.s.not_heard(ignored=text)
             return
         self._log("final", text)
         await self.s.heard_partial(text, final=True)

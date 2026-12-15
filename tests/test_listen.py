@@ -219,3 +219,11 @@ def test_openrouter_only_setup_still_hears(monkeypatch):
     if cfg.api_key("openai"):
         return  # another env var supplies an OpenAI key here
     assert isinstance(make_stt("openai:gpt-4o-mini-transcribe", cfg), OpenRouterTranscription)
+
+
+def test_acknowledgements_are_not_requests():
+    from deepdive.server.hearing import ACKNOWLEDGEMENT
+    for t in ("done", "thanks", "ok thanks", "thank you", "all done", "cool"):
+        assert ACKNOWLEDGEMENT.match(norm(t)), t
+    for t in ("yes", "no", "done with the email send it", "open notes"):
+        assert not ACKNOWLEDGEMENT.match(norm(t)), t
