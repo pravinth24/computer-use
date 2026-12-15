@@ -21,10 +21,11 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 import time
 
 from ..audio.stt import make_stt
-from ..audio.vad import EnergyVAD
+from ..audio.vad import EnergyVAD, rms_dbfs
 from ..audio.voice import INTENT_COMPLETE
 from ..decide import base as dq
 from ..decide import get_decider
@@ -100,6 +101,23 @@ class Listener:
         self.events.append((self.s.clock.now(), kind, text))
         if self.s.telemetry:
             self.s.telemetry.event("listen", kind=kind, text=text[:300])
+        # The app keeps this in ~/Library/Logs/Deep Dive/brain.log (owner-only).
+        print(f"listen {kind}: {text[:160]}", file=sys.stderr, flush=True)
+
+    def _level(self, pcm: bytes) -> None:
+        """Every 5 s of audio, log how loud it was against the speech threshold,
+        so "it never hears me" shows whether the microphone is too quiet."""
+        db = rms_dbfs(pcm)
+        if not getattr(self, "_heard_any", False):
+            self._heard_any = True
+            print(f"listen audio: first microphone chunk ({len(pcm)} bytes, {db:.0f} dBFS)", file=sys.stderr, flush=True)
+        self._peak_db = max(getattr(self, "_peak_db", -120.0), db)
+        self._level_n = getattr(self, "_level_n", 0) + len(pcm) // 2
+        if self._level_n >= RATE * 5:
+            gate = max(self.vad.min_db, self.vad.noise_db + self.vad.margin_db)
+            print(f"listen level: loudest {self._peak_db:.0f} dBFS, speech starts above {gate:.0f} dBFS"
+                  f"{' (speaking)' if self.speaking else ''}", file=sys.stderr, flush=True)
+            self._peak_db, self._level_n = -120.0, 0
 
     def _spawn(self, coro) -> asyncio.Task:
         t = asyncio.get_running_loop().create_task(coro)
@@ -111,6 +129,7 @@ class Listener:
     def feed(self, pcm: bytes) -> None:
         if len(self.raw) < RATE * 2 * 60:
             self.raw.extend(pcm)
+        self._level(pcm)
         for ev in self.vad.feed(pcm):
             if ev.kind == "start":
                 self.speaking = True
