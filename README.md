@@ -19,7 +19,7 @@ It works with the model you choose (OpenAI, Anthropic, Google Gemini, OpenRouter
 macOS 14 or later, the Command Line Tools (`xcode-select --install`) and Python 3.11+ or [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/pravinth24/deep-dive && cd deep-dive
+git clone https://github.com/pravinth24/computer-use && cd computer-use
 make app                        # Python brain in .venv + DeepDive.app
 open app/build/DeepDive.app
 ```
