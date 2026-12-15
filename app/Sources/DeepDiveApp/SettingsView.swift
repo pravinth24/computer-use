@@ -220,7 +220,7 @@ struct SettingsView: View {
                     .font(T.callout).foregroundStyle(P.ink2)
             }
             Section(header: FormHeader("What the model sees")) {
-                Toggle("Let the model see Deep Dive", isOn: $state.letModelSeeDeep Dive)
+                Toggle("Let the model see Deep Dive", isOn: $state.letModelSeeDeepDive)
                 Text("Off: the buddy, pills and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
             }
             Section(header: FormHeader("Permissions")) {

@@ -124,7 +124,7 @@ final class AppState: ObservableObject {
     @Published var showBuddy: Bool { didSet { defaults.set(showBuddy, forKey: "showBuddy"); overlay.model.visible = showBuddy } }
     @Published var followCursor: Bool { didSet { defaults.set(followCursor, forKey: "followCursor"); overlay.model.followPointer = followCursor } }
     @Published var speed: Double { didSet { defaults.set(speed, forKey: "speed") } }
-    @Published var letModelSeeDeep Dive: Bool { didSet { defaults.set(letModelSeeDeep Dive, forKey: "seeDeep Dive") } }
+    @Published var letModelSeeDeepDive: Bool { didSet { defaults.set(letModelSeeDeepDive, forKey: "seeDeepDive") } }
     @Published var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
     /// `screen` (default): the whole display goes to the model. `app`: Private
     /// mode, only `privateApp`'s windows.
@@ -222,7 +222,7 @@ final class AppState: ObservableObject {
         showBuddy = d.object(forKey: "showBuddy") as? Bool ?? true
         followCursor = d.object(forKey: "followCursor") as? Bool ?? true
         speed = d.object(forKey: "speed") as? Double ?? 0.5
-        letModelSeeDeep Dive = d.bool(forKey: "seeDeep Dive")
+        letModelSeeDeepDive = d.bool(forKey: "seeDeepDive")
         onboarded = d.bool(forKey: "onboarded")
         captureMode = CaptureMode(rawValue: d.string(forKey: "captureMode") ?? "") ?? .defaultMode
         privateApp = d.string(forKey: "privateApp") ?? ""
@@ -430,8 +430,8 @@ final class AppState: ObservableObject {
         cfg.confirmations = confirmRisky
         cfg.captureEnabled = disclosureAccepted
         cfg.pointerTolerance = pointerTolerance
-        cfg.capture.includeOwnWindows = letModelSeeDeep Dive
-        overlay.setVisibleToCapture(letModelSeeDeep Dive)
+        cfg.capture.includeOwnWindows = letModelSeeDeepDive
+        overlay.setVisibleToCapture(letModelSeeDeepDive)
         cfg.speakLive = true
         cfg.speech = speechSettings
         // Read only when the cloud voice is picked; it stays in this process.
